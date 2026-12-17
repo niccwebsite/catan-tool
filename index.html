@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>卡坦島計分及資源工具</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+  :root{--bg:#f4efe6;--card:#fffdf7;--ink:#2b2418;--muted:#7a6f5c;--accent:#b3541e;--accent2:#2e6f5e;--line:#e3d9c6;--bad:#b3261e;--good:#2e7d32}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;font-family:-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;background:var(--bg);color:var(--ink);font-size:16px;line-height:1.45}
+  .wrap{max-width:560px;margin:0 auto;padding:12px 12px 48px}
+  h1{font-size:22px;margin:8px 0 2px} h2{font-size:18px;margin:0 0 10px} h3{font-size:16px;margin:14px 0 8px}
+  .sub{color:var(--muted);font-size:14px;margin-bottom:12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px;box-shadow:0 1px 3px rgba(60,45,20,.06)}
+  .demo-banner{background:#fff3cd;border:1px solid #e6c65c;color:#6b5410;border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:14px}
+  label{display:block;font-size:14px;color:var(--muted);margin:10px 0 4px}
+  input,select{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;font-size:16px;background:#fff;color:var(--ink)}
+  .row{display:flex;gap:8px}.row>*{flex:1}
+  button{appearance:none;border:0;border-radius:12px;padding:13px 14px;font-size:16px;font-weight:600;cursor:pointer;background:#ece2cf;color:var(--ink);min-height:48px}
+  button:active{transform:scale(.98)} button:disabled{opacity:.45}
+  .primary{background:var(--accent);color:#fff;width:100%;margin-top:14px}
+  .green{background:var(--accent2);color:#fff}.danger{background:#f6ddd9;color:var(--bad)}
+  .small{padding:8px 10px;min-height:40px;font-size:14px;border-radius:10px}
+  .btnrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.btnrow button{flex:1}
+  .pill{display:inline-block;padding:2px 10px;border-radius:999px;background:#ece2cf;font-size:13px;margin-right:4px}
+  .player{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+  .player:last-child{border-bottom:0}
+  .dot{width:22px;height:22px;border-radius:50%;border:2px solid rgba(0,0,0,.15);flex:none}
+  .grow{flex:1;min-width:0}.muted{color:var(--muted);font-size:13px}
+  .hand{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;text-align:center}
+  .res{background:#f7f1e2;border:1px solid var(--line);border-radius:12px;padding:8px 2px}
+  .res .icon{font-size:22px}.res .num{font-size:22px;font-weight:700}.res .name{font-size:12px;color:var(--muted)}
+  .res button{padding:2px 8px;min-height:32px;font-size:15px;margin:2px 1px}
+  .dice{font-size:34px;letter-spacing:6px}
+  .log{font-size:14px;max-height:260px;overflow:auto}
+  .log div{padding:5px 0;border-bottom:1px dashed var(--line)}
+  .notice{background:#e7f2ec;border:1px solid #b9d8c6;border-radius:10px;padding:9px 12px;margin-bottom:8px}
+  .alert{background:#fdecea;border:1px solid #f2b8b2;border-radius:10px;padding:10px 12px;margin-bottom:10px}
+  .winner{background:#fff3cd;border:2px solid #e6c65c;border-radius:14px;padding:16px;text-align:center;font-size:20px;font-weight:700;margin-bottom:12px}
+  .counter{display:flex;align-items:center;gap:6px;padding:6px 0}
+  .counter .grow{font-size:15px}.counter button{width:44px;flex:none}
+  .counter .val{width:32px;text-align:center;font-weight:700;font-size:18px}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  td,th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left}
+  .hexrow{display:flex;gap:6px;margin-bottom:6px}.hexrow select{padding:10px 6px}
+  .qr{display:flex;justify-content:center;padding:10px}
+  .code{font-size:30px;font-weight:800;letter-spacing:4px;text-align:center}
+  .check{display:flex;align-items:center;gap:8px;padding:8px 0;font-size:15px}
+  .check input{width:22px;height:22px;flex:none}
+  #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#2b2418;color:#fff;padding:12px 18px;border-radius:12px;max-width:90vw;display:none;z-index:50;font-size:15px;text-align:center}
+  .turnbar{background:var(--accent2);color:#fff;border-radius:12px;padding:12px;text-align:center;font-weight:700;margin-bottom:12px}
+  .turnbar.mine{background:var(--accent)}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<div id="toast"></div>
+<script>
+/* ============================================================
+   設定：部署 Apps Script 後，將 Web App 嘅 /exec 連結填入下面。
+   例：const API_URL = "https://script.google.com/macros/s/AKfyc.../exec";
+   留空 = 本機試用模式（示範模式）：資料只存喺呢部裝置瀏覽器，
+   可以自己模擬多位玩家試介面同邏輯，唔會同步去其他手機。
+   ============================================================ */
+const API_URL = "https://script.google.com/macros/s/AKfycbyOIXr8g9yOxvURfQZW7lPREOOlpXOrrFlA-nxtZtWlqLTUS33TJEkn6YL2SCL2HIlV0A/exec";
+const DEMO = !API_URL;
+
+/* 示範模式用嘅後台程式碼（同 apps-script/Code.gs 相同邏輯，
+   只係儲存層換成本機 localStorage）。正式模式唔會用到。 */
+const DEMO_BACKEND_SOURCE = "/**\n * \u5361\u5766\u5cf6\u8a08\u5206\u53ca\u8cc7\u6e90\u5de5\u5177 \u2014 Apps Script JSON API\n * \u7d81\u5b9a\u4e00\u4efd\u79c1\u4eba Google Sheet \u4f7f\u7528\u3002Sheet \u53ea\u505a\u8cc7\u6599\u5eab\uff0c\u5514\u597d share \u4ffe\u73a9\u5bb6\u3002\n * \u524d\u7aef\u7db2\u7ad9\u7528 fetch POST\uff08Content-Type: text/plain\uff09\u9001 JSON \u5165\u569f\uff0c\n * \u5462\u5ea6\u505a\u6652\u6240\u6709\u9a57\u8b49\uff1a\u623f\u9593\u5bc6\u78bc\u3001\u73a9\u5bb6\u8eab\u4efd\u3001\u56de\u5408\u3001\u8cc7\u6e90\u3001\u8cbb\u7528\u3001\u4e0a\u9650\u3002\n *\n * Sheet \u7d50\u69cb\uff08\u81ea\u52d5\u5efa\u7acb\uff09\uff1a\u5206\u9801\u300cRooms\u300d\n * A code | B passwordSalt | C passwordHash | D stateJson | E version\n * F createdAt | G expiresAt | H updatedAt\n * \u4e00\u623f\u4e00\u884c\uff0c\u6210\u5c40\u72c0\u614b\u5b58\u4e00\u500b JSON\u3002\u623f\u9593 24 \u5c0f\u6642\u5f8c\u5931\u6548\uff0c\u958b\u65b0\u623f\u6642\u6e05\u7406\u3002\n */\n\nvar SHEET_NAME = 'Rooms';\nvar HEADERS = ['code', 'passwordSalt', 'passwordHash', 'stateJson', 'version', 'createdAt', 'expiresAt', 'updatedAt'];\nvar RESOURCES = ['wood', 'brick', 'sheep', 'wheat', 'ore'];\nvar RESOURCE_ZH = { wood: '\u6728', brick: '\u78da', sheep: '\u7f8a', wheat: '\u9ea5', ore: '\u7926' };\nvar COLORS = ['red', 'blue', 'orange', 'white', 'green', 'brown'];\nvar HEX_NUMBERS = [2, 3, 4, 5, 6, 8, 9, 10, 11, 12];\nvar COSTS = {\n  road: { wood: 1, brick: 1 },\n  settlement: { wood: 1, brick: 1, sheep: 1, wheat: 1 },\n  city: { ore: 3, wheat: 2 },\n  dev: { ore: 1, sheep: 1, wheat: 1 }\n};\nvar LIMITS = { road: 15, settlement: 5, city: 4 };\nvar DEV_TYPES = ['knight', 'vp', 'roadBuilding', 'yearOfPlenty', 'monopoly'];\nvar ROOM_TTL_MS = 24 * 60 * 60 * 1000;\nvar MAX_SNAPSHOTS = 20;\nvar MAX_LOG = 200;\nvar MAX_CELL_CHARS = 45000; // Google Sheet \u6bcf\u683c\u4e0a\u9650 50000 \u5b57\u5143\uff0c\u7559 buffer\n\n/* ================= \u5165\u53e3 ================= */\n\nfunction doGet() {\n  return jsonOut({ ok: true, service: 'catan-tool-api', message: 'API \u904b\u4f5c\u4e2d\uff0c\u8acb\u7531\u524d\u7aef\u7db2\u7ad9\u4f7f\u7528\u3002' });\n}\n\nfunction doPost(e) {\n  var body = {};\n  try { body = JSON.parse((e && e.postData && e.postData.contents) || '{}'); }\n  catch (err) { return jsonOut({ ok: false, error: '\u8acb\u6c42\u683c\u5f0f\u932f\u8aa4\uff08\u5514\u4fc2 JSON\uff09' }); }\n  // \u552f\u8b80\u8f2a\u8a62\u5514\u4f7f\u6392\u968a\u7b49\u9396\uff0c\u907f\u514d\u591a\u4eba\u8f2a\u8a62\u585e\u4f4f\u5beb\u5165\u52d5\u4f5c\uff1b\u5beb\u5165\u5148\u81f3\u9396\u4f4f\u6210\u500b\u8b80-\u6539-\u5beb\u904e\u7a0b\u3002\n  if (body && body.action === 'getState') {\n    try { return jsonOut(dispatch(body)); }\n    catch (err) { return jsonOut({ ok: false, error: String(err && err.message ? err.message : err) }); }\n  }\n  var lock = LockService.getScriptLock();\n  lock.waitLock(30000);\n  try {\n    return jsonOut(dispatch(body || {}));\n  } catch (err) {\n    return jsonOut({ ok: false, error: String(err && err.message ? err.message : err) });\n  } finally {\n    lock.releaseLock();\n  }\n}\n\nfunction jsonOut(obj) {\n  return ContentService.createTextOutput(JSON.stringify(obj))\n    .setMimeType(ContentService.MimeType.JSON);\n}\n\nfunction fail(msg) { throw new Error(msg); }\n\n/* ================= \u8def\u7531 ================= */\n\nvar READ_ONLY = { getState: true };\n\nfunction dispatch(body) {\n  var action = body.action;\n  if (action === 'createRoom') return createRoom(body);\n  if (action === 'joinRoom') return joinRoom(body);\n  if (!action) fail('\u7f3a\u5c11 action');\n\n  var room = loadRoom(body.code);\n  if (!room) fail('\u6435\u5514\u5230\u5462\u9593\u623f\uff08\u623f\u865f\u932f\u8aa4\u6216\u8005\u5df2\u904e\u671f\uff09');\n  var state = room.state;\n  var me = authPlayer(state, body.playerId, body.token);\n\n  if (action === 'getState') {\n    if (body.sinceVersion != null && Number(body.sinceVersion) === room.version) {\n      return { ok: true, unchanged: true, version: room.version };\n    }\n    return { ok: true, version: room.version, state: publicState(state, me.id) };\n  }\n\n  // \u5beb\u5165\u52d5\u4f5c\uff1a\u5148\u5f71\u5feb\u7167\u4ffe\u623f\u4e3b undo\uff08undo \u672c\u8eab\u5514\u5f71\uff09\n  if (action !== 'undo') pushSnapshot(state);\n\n  switch (action) {\n    case 'removePlayer': removePlayer(state, me, body); break;\n    case 'setOrderManual': setOrderManual(state, me, body); break;\n    case 'shuffleOrder': shuffleOrder(state, me); break;\n    case 'rollOrder': rollOrder(state, me); break;\n    case 'lockOrder': lockOrder(state, me); break;\n    case 'saveSetup': saveSetup(state, me, body); break;\n    case 'startGame': startGame(state, me, body); break;\n    case 'rollDice': rollDice(state, me); break;\n    case 'discard': discard(state, me, body); break;\n    case 'resolveRobber': resolveRobber(state, me, body); break;\n    case 'build': build(state, me, body); break;\n    case 'recordDev': recordDev(state, me, body); break;\n    case 'playDev': playDev(state, me, body); break;\n    case 'setPorts': setPorts(state, me, body); break;\n    case 'bankTrade': bankTrade(state, me, body); break;\n    case 'offerTrade': offerTrade(state, me, body); break;\n    case 'respondTrade': respondTrade(state, me, body); break;\n    case 'counterTrade': counterTrade(state, me, body); break;\n    case 'setLongestRoad': setLongestRoad(state, me, body); break;\n    case 'adjustResource': adjustResource(state, me, body); break;\n    case 'endTurn': endTurn(state, me); break;\n    case 'undo': state = undo(state, me); room.state = state; break;\n    default: fail('\u672a\u77e5 action\uff1a' + action);\n  }\n\n  checkWin(state);\n  room.version += 1;\n  saveRoom(room);\n  return { ok: true, version: room.version, state: publicState(room.state, me.id) };\n}\n\n/* ================= Sheet \u5b58\u53d6 ================= */\n\nfunction getSheet() {\n  var ss = SpreadsheetApp.getActiveSpreadsheet();\n  var sheet = ss.getSheetByName(SHEET_NAME);\n  if (!sheet) {\n    sheet = ss.insertSheet(SHEET_NAME);\n    sheet.getRange(1, 1, 1, HEADERS.length).setValues([HEADERS]);\n    if (sheet.setFrozenRows) sheet.setFrozenRows(1);\n  }\n  return sheet;\n}\n\nfunction allRows(sheet) {\n  var values = sheet.getDataRange().getValues();\n  return values;\n}\n\nfunction cleanupExpired(sheet, now) {\n  var values = allRows(sheet);\n  // \u7531\u5c3e\u958b\u59cb\u522a\uff0c\u907f\u514d\u884c\u865f\u79fb\u4f4d\n  for (var i = values.length - 1; i >= 1; i--) {\n    var exp = Number(values[i][6]) || 0;\n    if (exp && exp < now) sheet.deleteRow(i + 1);\n  }\n}\n\nfunction loadRoom(code) {\n  code = String(code || '').trim().toUpperCase();\n  if (!code) return null;\n  var sheet = getSheet();\n  var values = allRows(sheet);\n  for (var i = 1; i < values.length; i++) {\n    if (String(values[i][0]).toUpperCase() === code) {\n      if (Number(values[i][6]) && Number(values[i][6]) < Date.now()) return null;\n      return {\n        sheet: sheet, row: i + 1, code: code,\n        passwordSalt: String(values[i][1] || ''),\n        passwordHash: String(values[i][2] || ''),\n        state: JSON.parse(values[i][3]),\n        version: Number(values[i][4]) || 1\n      };\n    }\n  }\n  return null;\n}\n\nfunction saveRoom(room) {\n  enforceSize(room.state);\n  var now = Date.now();\n  room.sheet.getRange(room.row, 4, 1, 5).setValues([[\n    JSON.stringify(room.state), room.version,\n    room.state.createdAt, room.state.expiresAt, now\n  ]]);\n}\n\nfunction enforceSize(state) {\n  // \u63a7\u5236 JSON \u5927\u5c0f\uff0c\u907f\u514d\u7206 Sheet \u6bcf\u683c 50000 \u5b57\u5143\u4e0a\u9650\n  while (JSON.stringify(state).length > MAX_CELL_CHARS && state.snapshots.length) {\n    state.snapshots.shift();\n  }\n  while (JSON.stringify(state).length > MAX_CELL_CHARS && state.log.length > 20) {\n    state.log.shift();\n  }\n}\n\n/* ================= \u5de5\u5177 ================= */\n\nfunction hashStr(s) {\n  var bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(s), Utilities.Charset.UTF_8);\n  var hex = '';\n  for (var i = 0; i < bytes.length; i++) {\n    var b = bytes[i] < 0 ? bytes[i] + 256 : bytes[i];\n    hex += ('0' + b.toString(16)).slice(-2);\n  }\n  return hex;\n}\n\nfunction newRoomCode(sheet) {\n  var chars = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // \u907f\u958b\u6613\u6df7\u6dc6\u5b57\u5143\n  var existing = {};\n  var values = allRows(sheet);\n  for (var i = 1; i < values.length; i++) existing[String(values[i][0]).toUpperCase()] = true;\n  for (var attempt = 0; attempt < 100; attempt++) {\n    var code = '';\n    for (var j = 0; j < 6; j++) code += chars.charAt(Math.floor(Math.random() * chars.length));\n    if (!existing[code]) return code;\n  }\n  fail('\u7522\u751f\u623f\u865f\u5931\u6557\uff0c\u8acb\u518d\u8a66');\n}\n\nfunction emptyHand() { return { wood: 0, brick: 0, sheep: 0, wheat: 0, ore: 0 }; }\nfunction totalCards(p) { var t = 0; RESOURCES.forEach(function (r) { t += p.hand[r] || 0; }); return t; }\nfunction bundleText(bundle) {\n  var parts = [];\n  RESOURCES.forEach(function (r) { if (bundle && bundle[r]) parts.push(RESOURCE_ZH[r] + '\u00d7' + bundle[r]); });\n  return parts.length ? parts.join('\u3001') : '\uff08\u7121\uff09';\n}\nfunction cleanBundle(input) {\n  var out = emptyHand();\n  if (!input || typeof input !== 'object') return out;\n  RESOURCES.forEach(function (r) {\n    var n = Math.floor(Number(input[r]) || 0);\n    out[r] = Math.max(0, Math.min(30, n));\n  });\n  return out;\n}\nfunction bundleTotal(b) { var t = 0; RESOURCES.forEach(function (r) { t += b[r] || 0; }); return t; }\nfunction canAfford(p, cost) { return RESOURCES.every(function (r) { return (p.hand[r] || 0) >= (cost[r] || 0); }); }\nfunction payCost(p, cost) { RESOURCES.forEach(function (r) { p.hand[r] -= (cost[r] || 0); }); }\nfunction gainBundle(p, b) { RESOURCES.forEach(function (r) { p.hand[r] += (b[r] || 0); }); }\n\nfunction findPlayer(state, id) {\n  for (var i = 0; i < state.players.length; i++) if (state.players[i].id === id) return state.players[i];\n  return null;\n}\nfunction authPlayer(state, playerId, token) {\n  var p = findPlayer(state, playerId);\n  if (!p || !token || hashStr(token) !== p.tokenHash) fail('\u8eab\u4efd\u9a57\u8b49\u5931\u6557\uff0c\u8acb\u91cd\u65b0\u5165\u623f');\n  return p;\n}\nfunction requireHost(state, me) { if (state.hostId !== me.id) fail('\u53ea\u6709\u623f\u4e3b\u53ef\u4ee5\u505a\u5462\u500b\u64cd\u4f5c'); }\nfunction requirePhase(state, phases) {\n  if (phases.indexOf(state.phase) === -1) fail('\u800c\u5bb6\u5514\u4fc2\u505a\u5462\u500b\u64cd\u4f5c\u5605\u968e\u6bb5\uff08\u76ee\u524d\uff1a' + state.phase + '\uff09');\n}\nfunction currentPlayer(state) {\n  if (!state.order.length) return null;\n  return findPlayer(state, state.order[state.turnIndex % state.order.length]);\n}\nfunction requireTurn(state, me) {\n  requirePhase(state, ['playing']);\n  var cur = currentPlayer(state);\n  if (!cur || cur.id !== me.id) fail('\u672a\u8f2a\u5230\u4f60\uff0c\u4f9d\u5bb6\u4fc2 ' + (cur ? cur.name : '\u2014') + ' \u5605\u56de\u5408');\n}\nfunction logEvent(state, text) {\n  state.log.push({ t: Date.now(), text: text });\n  if (state.log.length > MAX_LOG) state.log = state.log.slice(-MAX_LOG);\n}\nfunction notify(p, text) {\n  p.notices = p.notices || [];\n  p.notices.push({ t: Date.now(), text: text });\n  if (p.notices.length > 20) p.notices = p.notices.slice(-20);\n}\n\nfunction newPlayer(name, color) {\n  name = String(name || '').trim().slice(0, 20);\n  if (!name) fail('\u8acb\u8f38\u5165\u540d\u5b57');\n  if (COLORS.indexOf(color) === -1) fail('\u8acb\u63c0\u984f\u8272');\n  var token = Utilities.getUuid() + Utilities.getUuid();\n  return {\n    player: {\n      id: Utilities.getUuid(), name: name, color: color, tokenHash: hashStr(token),\n      hand: emptyHand(), buildings: [], roads: 0,\n      devCards: { knight: 0, vp: 0, roadBuilding: 0, yearOfPlenty: 0, monopoly: 0 },\n      pendingDev: 0, playedKnights: 0, longestRoad: 0,\n      ports: { generic: false, wood: false, brick: false, sheep: false, wheat: false, ore: false },\n      readySetup: false, startingGranted: false, orderRoll: null, notices: []\n    },\n    token: token\n  };\n}\n\nfunction validateNameColor(state, name, color) {\n  state.players.forEach(function (p) {\n    if (p.name === String(name || '').trim()) fail('\u5462\u500b\u540d\u5df2\u7d93\u6709\u4eba\u7528\uff0c\u8acb\u6539\u500b\u540d');\n    if (p.color === color) fail('\u5462\u96bb\u984f\u8272\u5df2\u7d93\u6709\u4eba\u63c0\u5497\uff0c\u8acb\u63c0\u53e6\u4e00\u96bb');\n  });\n}\n\n/* ================= \u958b\u623f / \u5165\u623f ================= */\n\nfunction createRoom(body) {\n  var maxPlayers = Math.floor(Number(body.maxPlayers) || 4);\n  if (maxPlayers < 2 || maxPlayers > 6) fail('\u4eba\u6578\u4e0a\u9650\u8981\u4fc2 2 \u81f3 6');\n  var sheet = getSheet();\n  var now = Date.now();\n  cleanupExpired(sheet, now);\n  var code = newRoomCode(sheet);\n  var made = newPlayer(body.name, body.color);\n  var password = String(body.password || '');\n  var salt = password ? Utilities.getUuid() : '';\n  var state = {\n    code: code, phase: 'lobby', maxPlayers: maxPlayers, hostId: made.player.id,\n    hasPassword: !!password, createdAt: now, expiresAt: now + ROOM_TTL_MS,\n    players: [made.player], order: [made.player.id], orderMethod: null,\n    turnIndex: 0, round: 1, hasRolled: false, lastDice: null,\n    robber: null, pending7: null, offers: [],\n    longestRoadHolder: null, largestArmyHolder: null, winnerId: null,\n    log: [], snapshots: []\n  };\n  logEvent(state, made.player.name + ' \u958b\u5497\u623f\u9593 ' + code + '\uff08\u4e0a\u9650 ' + maxPlayers + ' \u4eba' + (password ? '\uff0c\u6709\u5bc6\u78bc' : '') + '\uff09');\n  sheet.appendRow([code, salt, password ? hashStr(salt + ':' + password) : '',\n    JSON.stringify(state), 1, now, state.expiresAt, now]);\n  return { ok: true, code: code, playerId: made.player.id, token: made.token, version: 1, state: publicState(state, made.player.id) };\n}\n\nfunction joinRoom(body) {\n  var room = loadRoom(body.code);\n  if (!room) fail('\u6435\u5514\u5230\u5462\u9593\u623f\uff08\u623f\u865f\u932f\u8aa4\u6216\u8005\u5df2\u904e\u671f\uff09');\n  var state = room.state;\n  if (state.phase !== 'lobby') fail('\u904a\u6232\u5df2\u7d93\u958b\u59cb\uff0c\u5514\u53ef\u4ee5\u518d\u52a0\u5165');\n  if (state.players.length >= state.maxPlayers) fail('\u623f\u9593\u5df2\u6eff\uff08\u4e0a\u9650 ' + state.maxPlayers + ' \u4eba\uff09');\n  if (room.passwordHash) {\n    if (hashStr(room.passwordSalt + ':' + String(body.password || '')) !== room.passwordHash) {\n      fail('\u623f\u9593\u5bc6\u78bc\u932f\u8aa4');\n    }\n  }\n  validateNameColor(state, body.name, body.color);\n  var made = newPlayer(body.name, body.color);\n  pushSnapshot(state);\n  state.players.push(made.player);\n  state.order.push(made.player.id);\n  logEvent(state, made.player.name + ' \u52a0\u5165\u5497\u623f\u9593');\n  room.version += 1;\n  saveRoom(room);\n  return { ok: true, code: room.code, playerId: made.player.id, token: made.token, version: room.version, state: publicState(state, made.player.id) };\n}\n\nfunction removePlayer(state, me, body) {\n  requireHost(state, me);\n  requirePhase(state, ['lobby', 'setup']);\n  if (body.targetId === state.hostId) fail('\u5514\u53ef\u4ee5\u79fb\u9664\u623f\u4e3b');\n  var target = findPlayer(state, body.targetId);\n  if (!target) fail('\u6435\u5514\u5230\u5462\u4f4d\u73a9\u5bb6');\n  state.players = state.players.filter(function (p) { return p.id !== target.id; });\n  state.order = state.order.filter(function (id) { return id !== target.id; });\n  logEvent(state, '\u623f\u4e3b\u79fb\u9664\u5497 ' + target.name);\n}\n\n/* ================= \u6b21\u5e8f ================= */\n\nfunction setOrderManual(state, me, body) {\n  requireHost(state, me);\n  requirePhase(state, ['lobby']);\n  var order = body.order || [];\n  if (order.length !== state.players.length) fail('\u6b21\u5e8f\u4eba\u6578\u5514\u5571');\n  var seen = {};\n  order.forEach(function (id) {\n    if (!findPlayer(state, id) || seen[id]) fail('\u6b21\u5e8f\u540d\u55ae\u6709\u554f\u984c');\n    seen[id] = true;\n  });\n  state.order = order.slice();\n  state.orderMethod = 'manual';\n  logEvent(state, '\u623f\u4e3b\u624b\u52d5\u6392\u5497\u6b21\u5e8f\uff1a' + orderNames(state));\n}\n\nfunction orderNames(state) {\n  return state.order.map(function (id) { var p = findPlayer(state, id); return p ? p.name : '?'; }).join(' \u2192 ');\n}\n\nfunction shuffleOrder(state, me) {\n  requireHost(state, me);\n  requirePhase(state, ['lobby']);\n  var ids = state.players.map(function (p) { return p.id; });\n  for (var i = ids.length - 1; i > 0; i--) {\n    var j = Math.floor(Math.random() * (i + 1));\n    var tmp = ids[i]; ids[i] = ids[j]; ids[j] = tmp;\n  }\n  state.order = ids;\n  state.orderMethod = 'random';\n  state.players.forEach(function (p) { p.orderRoll = null; });\n  logEvent(state, '\u96a8\u6a5f\u6b21\u5e8f\uff1a' + orderNames(state));\n}\n\nfunction rollOrder(state, me) {\n  requireHost(state, me);\n  requirePhase(state, ['lobby']);\n  // \u6bcf\u4eba\u64f2\u5169\u7c92\u9ab0\uff1b\u540c\u5206\u5c31\u5373\u6642\u91cd\u64f2\u6c7a\u52dd\uff08\u53ea\u91cd\u64f2\u540c\u5206\u8005\uff0c\u6700\u591a 20 \u8f2a\uff0c\n  // \u4ecd\u540c\u5206\u5c31\u7528\u5148\u5f8c\u52a0\u5165\u6b21\u5e8f\u505a\u7a69\u5b9a\u6392\u5e8f\uff09\u3002\u7d50\u679c\u8a18\u9304\u55ba\u6bcf\u4eba orderRoll\u3002\n  var scored = state.players.map(function (p, idx) {\n    var dice = [rollDie(), rollDie()];\n    p.orderRoll = { dice: dice, total: dice[0] + dice[1], tiebreak: 0 };\n    return { id: p.id, idx: idx, p: p };\n  });\n  for (var round = 0; round < 20; round++) {\n    var totals = {};\n    var hasTie = false;\n    scored.forEach(function (s) {\n      var key = s.p.orderRoll.total + ':' + s.p.orderRoll.tiebreak;\n      if (totals[key]) hasTie = true;\n      totals[key] = true;\n    });\n    if (!hasTie) break;\n    // \u6435\u51fa\u540c\u5206\u7d44\uff0c\u9010\u7d44\u91cd\u64f2\u4e00\u7c92\u6c7a\u52dd\u9ab0\u7d2f\u52a0\n    var groups = {};\n    scored.forEach(function (s) {\n      var key = s.p.orderRoll.total + ':' + s.p.orderRoll.tiebreak;\n      groups[key] = groups[key] || [];\n      groups[key].push(s);\n    });\n    Object.keys(groups).forEach(function (key) {\n      if (groups[key].length > 1) {\n        groups[key].forEach(function (s) { s.p.orderRoll.tiebreak += rollDie(); });\n      }\n    });\n  }\n  scored.sort(function (a, b) {\n    if (b.p.orderRoll.total !== a.p.orderRoll.total) return b.p.orderRoll.total - a.p.orderRoll.total;\n    if (b.p.orderRoll.tiebreak !== a.p.orderRoll.tiebreak) return b.p.orderRoll.tiebreak - a.p.orderRoll.tiebreak;\n    return a.idx - b.idx;\n  });\n  state.order = scored.map(function (s) { return s.id; });\n  state.orderMethod = 'dice';\n  logEvent(state, '\u64f2\u9ab0\u5b9a\u6b21\u5e8f\uff1a' + scored.map(function (s) {\n    return s.p.name + ' ' + s.p.orderRoll.total + ' \u9ede';\n  }).join('\u3001') + '\u3002\u6b21\u5e8f\uff1a' + orderNames(state));\n}\n\nfunction rollDie() { return 1 + Math.floor(Math.random() * 6); }\n\nfunction lockOrder(state, me) {\n  requireHost(state, me);\n  requirePhase(state, ['lobby']);\n  if (state.players.length < 2) fail('\u81f3\u5c11\u8981 2 \u4f4d\u73a9\u5bb6\u5148\u53ef\u4ee5\u958b\u59cb\u8a2d\u5b9a');\n  if (state.order.length !== state.players.length) {\n    state.order = state.players.map(function (p) { return p.id; });\n  }\n  state.phase = 'setup';\n  logEvent(state, '\u6b21\u5e8f\u9396\u5b9a\uff1a' + orderNames(state) + '\u3002\u8acb\u6bcf\u4eba\u8f38\u5165 2 \u9593\u8d77\u59cb\u6751\u838a\u76f8\u9130\u5730\u5f62\u3002');\n}\n\n/* ================= \u958b\u5c40\u8a2d\u5b9a / \u6d3e\u8cc7\u6e90\u8868 ================= */\n\nfunction cleanHexes(input) {\n  if (!Array.isArray(input)) fail('\u5730\u5f62\u8cc7\u6599\u683c\u5f0f\u932f\u8aa4');\n  if (input.length > 3) fail('\u6bcf\u9593\u5efa\u7bc9\u6700\u591a 3 \u584a\u76f8\u9130\u5730\u5f62');\n  return input.map(function (h) {\n    var number = Math.floor(Number(h && h.number));\n    var resource = String((h && h.resource) || 'none');\n    if (resource === 'none') return { number: 0, resource: 'none' };\n    if (HEX_NUMBERS.indexOf(number) === -1) fail('\u5730\u5f62\u9ede\u6578\u8981\u4fc2 2,3,4,5,6,8,9,10,11,12');\n    if (RESOURCES.indexOf(resource) === -1) fail('\u5730\u5f62\u8cc7\u6e90\u5514\u5571');\n    return { number: number, resource: resource };\n  });\n}\n\nfunction saveSetup(state, me, body) {\n  requirePhase(state, ['setup']);\n  var buildings = body.buildings;\n  if (!Array.isArray(buildings) || buildings.length !== 2) fail('\u8981\u8f38\u5165\u5571\u5571 2 \u9593\u8d77\u59cb\u6751\u838a');\n  me.buildings = buildings.map(function (b, i) {\n    return {\n      id: Utilities.getUuid(), type: 'settlement',\n      hexes: cleanHexes(b.hexes), starting: true, second: i === 1\n    };\n  });\n  me.readySetup = true;\n  logEvent(state, me.name + ' \u5b8c\u6210\u8d77\u59cb\u6751\u838a\u8a2d\u5b9a');\n}\n\nfunction productionTable(state, player) {\n  var table = {};\n  player.buildings.forEach(function (b) {\n    var mult = b.type === 'city' ? 2 : 1;\n    b.hexes.forEach(function (h, hi) {\n      if (h.resource === 'none' || !h.number) return;\n      if (isBlocked(state, player.id, b.id, hi)) return;\n      table[h.number] = table[h.number] || emptyHand();\n      table[h.number][h.resource] += mult;\n    });\n  });\n  return table;\n}\n\nfunction isBlocked(state, ownerId, buildingId, hexIndex) {\n  var r = state.robber;\n  return !!(r && r.ownerId === ownerId && r.buildingId === buildingId && r.hexIndex === hexIndex);\n}\n\nfunction startGame(state, me, body) {\n  requireHost(state, me);\n  requirePhase(state, ['setup']);\n  var notReady = state.players.filter(function (p) { return !p.readySetup; });\n  if (notReady.length && !body.force) {\n    fail('\u4ef2\u6709\u73a9\u5bb6\u672a\u5b8c\u6210\u8a2d\u5b9a\uff1a' + notReady.map(function (p) { return p.name; }).join('\u3001') + '\uff08\u623f\u4e3b\u53ef\u4ee5\u5f37\u5236\u958b\u59cb\uff09');\n  }\n  state.players.forEach(function (p) {\n    if (!p.startingGranted) {\n      var second = null;\n      p.buildings.forEach(function (b) { if (b.second) second = b; });\n      if (second) {\n        second.hexes.forEach(function (h) {\n          if (h.resource !== 'none') p.hand[h.resource] += 1;\n        });\n      }\n      p.roads = Math.max(p.roads, 2);\n      p.startingGranted = true;\n    }\n  });\n  state.phase = 'playing';\n  state.turnIndex = 0;\n  state.round = 1;\n  state.hasRolled = false;\n  var first = currentPlayer(state);\n  logEvent(state, '\u904a\u6232\u958b\u59cb\uff01\u7b2c\u4e8c\u9593\u6751\u838a\u8d77\u59cb\u8cc7\u6e90\u5df2\u6d3e\u3002\u7b2c\u4e00\u56de\u5408\uff1a' + (first ? first.name : ''));\n}\n\n/* ================= \u8a08\u5206 ================= */\n\nfunction settlementsOf(p) { return p.buildings.filter(function (b) { return b.type === 'settlement'; }).length; }\nfunction citiesOf(p) { return p.buildings.filter(function (b) { return b.type === 'city'; }).length; }\n\nfunction publicScore(state, p) {\n  var s = settlementsOf(p) + citiesOf(p) * 2;\n  if (state.longestRoadHolder === p.id) s += 2;\n  if (state.largestArmyHolder === p.id) s += 2;\n  return s;\n}\nfunction totalScore(state, p) { return publicScore(state, p) + (p.devCards.vp || 0); }\n\nfunction updateHolders(state) {\n  // \u6700\u9577\u9053\u8def\uff1a>=5 \u5148\u6709\u8cc7\u683c\uff1b\u8981\u56b4\u683c\u5927\u904e\u73fe\u4efb\u6301\u6709\u8005\u5148\u8f49\u624b\uff0c\u540c\u5206\u5514\u8f49\u3002\n  // \u6301\u6709\u8005\u8dcc\u8fd4\u843d\u53bb\u5c31\u91cd\u65b0\u6435\u6700\u9ad8\u8005\uff08\u540c\u5206\u6700\u9ad8\u5c31\u66ab\u6642\u5187\u4eba\u62ce\uff09\u3002\n  state.longestRoadHolder = pickHolder(state, state.longestRoadHolder,\n    function (p) { return p.longestRoad; }, 5, '\u6700\u9577\u9053\u8def');\n  state.largestArmyHolder = pickHolder(state, state.largestArmyHolder,\n    function (p) { return p.playedKnights; }, 3, '\u6700\u5927\u8ecd\u968a');\n}\n\nfunction pickHolder(state, holderId, valueOf, threshold, label) {\n  var holder = holderId ? findPlayer(state, holderId) : null;\n  var holderVal = holder ? valueOf(holder) : 0;\n  var best = null, bestVal = 0, tied = false;\n  state.players.forEach(function (p) {\n    var v = valueOf(p);\n    if (v > bestVal) { best = p; bestVal = v; tied = false; }\n    else if (v === bestVal && v > 0) { tied = true; }\n  });\n  var next = null;\n  if (holder && holderVal >= threshold && holderVal >= bestVal) {\n    next = holder.id; // \u73fe\u4efb\u4ecd\u7136\u6700\u9ad8\u6216\u540c\u5206\u6700\u9ad8\uff0c\u4fdd\u7559\n  } else if (best && bestVal >= threshold && !tied) {\n    next = best.id;\n  } else if (holder && holderVal >= threshold && tied && bestVal === holderVal) {\n    next = holder.id;\n  }\n  if (next !== holderId) {\n    if (next) logEvent(state, findPlayer(state, next).name + ' \u62ce\u5230\u300c' + label + '\u300d\uff08+2 \u5206\uff09');\n    else if (holderId) logEvent(state, '\u300c' + label + '\u300d\u66ab\u6642\u5187\u4eba\u6301\u6709');\n  }\n  return next;\n}\n\nfunction checkWin(state) {\n  if (state.phase !== 'playing' || state.winnerId) return;\n  var cur = currentPlayer(state);\n  if (cur && totalScore(state, cur) >= 10) {\n    state.winnerId = cur.id;\n    state.phase = 'finished';\n    logEvent(state, '\ud83c\udfc6 ' + cur.name + ' \u55ba\u81ea\u5df1\u56de\u5408\u9054\u5230 ' + totalScore(state, cur) + ' \u5206\uff0c\u52dd\u51fa\uff01');\n  }\n}\n\n/* ================= \u64f2\u9ab0 / \u6d3e\u8cc7\u6e90 / 7 ================= */\n\nfunction rollDice(state, me) {\n  requireTurn(state, me);\n  if (state.hasRolled) fail('\u4eca\u56de\u5408\u5df2\u7d93\u64f2\u5497\u9ab0');\n  if (state.pending7) fail('\u8981\u5148\u8655\u7406\u5b8c\u76dc\u8cca\uff08\u68c4\u724c\uff0f\u5077\u5361\uff09');\n  var d1 = rollDie(), d2 = rollDie(), total = d1 + d2;\n  state.lastDice = [d1, d2];\n  state.hasRolled = true;\n  if (total === 7) {\n    var discards = {};\n    state.players.forEach(function (p) {\n      var n = totalCards(p);\n      if (n > 7) discards[p.id] = Math.floor(n / 2);\n    });\n    state.pending7 = { rollerId: me.id, discards: discards, stage: 'discard' };\n    var names = Object.keys(discards).map(function (id) {\n      return findPlayer(state, id).name + ' \u8981\u68c4 ' + discards[id] + ' \u5f35';\n    });\n    logEvent(state, me.name + ' \u64f2\u5230 7\uff08' + d1 + '+' + d2 + '\uff09\uff01\u5187\u4eba\u6536\u8cc7\u6e90\u3002' +\n      (names.length ? names.join('\u3001') + '\u3002' : '\u5187\u4eba\u8d85\u904e 7 \u5f35\uff0c\u5514\u4f7f\u68c4\u724c\u3002') +\n      '\u4e4b\u5f8c\u7531 ' + me.name + ' \u79fb\u52d5\u76dc\u8cca\u540c\u5077\u5361\u3002');\n    if (!Object.keys(discards).length) state.pending7.stage = 'robber';\n    return;\n  }\n  var gainsLog = [];\n  state.players.forEach(function (p) {\n    var table = productionTable(state, p);\n    var gain = table[total];\n    if (gain && bundleTotal(gain) > 0) {\n      gainBundle(p, gain);\n      notify(p, '\u64f2\u5230 ' + total + '\uff0c\u4f60\u6536\u5230 ' + bundleText(gain));\n      gainsLog.push(p.name + ' +' + bundleTotal(gain) + ' \u5f35');\n    }\n  });\n  logEvent(state, me.name + ' \u64f2\u5230 ' + total + '\uff08' + d1 + '+' + d2 + '\uff09\u3002' +\n    (gainsLog.length ? '\u6d3e\u8cc7\u6e90\uff1a' + gainsLog.join('\u3001') + '\u3002' : '\u5187\u4eba\u6536\u5230\u8cc7\u6e90\u3002'));\n}\n\nfunction discard(state, me, body) {\n  requirePhase(state, ['playing']);\n  var pending = state.pending7;\n  if (!pending || pending.stage !== 'discard') fail('\u4f9d\u5bb6\u5514\u4f7f\u68c4\u724c');\n  var need = pending.discards[me.id];\n  if (!need) fail('\u4f60\u5514\u4f7f\u68c4\u724c\uff08\u6216\u8005\u5df2\u7d93\u68c4\u5497\uff09');\n  var bundle = cleanBundle(body.resources);\n  if (bundleTotal(bundle) !== need) fail('\u8981\u68c4\u5571\u5571 ' + need + ' \u5f35\uff0c\u4f60\u63c0\u5497 ' + bundleTotal(bundle) + ' \u5f35');\n  if (!canAfford(me, bundle)) fail('\u4f60\u5187\u5481\u591a\u55f0\u5572\u8cc7\u6e90\u53ef\u4ee5\u68c4');\n  payCost(me, bundle);\n  delete pending.discards[me.id];\n  logEvent(state, me.name + ' \u68c4\u5497 ' + need + ' \u5f35\u724c');\n  if (!Object.keys(pending.discards).length) {\n    pending.stage = 'robber';\n    var roller = findPlayer(state, pending.rollerId);\n    logEvent(state, '\u68c4\u724c\u5b8c\u6210\uff0c\u7b49 ' + (roller ? roller.name : '') + ' \u79fb\u52d5\u76dc\u8cca\u540c\u5077\u5361');\n  }\n}\n\nfunction resolveRobber(state, me, body) {\n  requirePhase(state, ['playing']);\n  var pending = state.pending7;\n  if (!pending || pending.stage !== 'robber') fail('\u4f9d\u5bb6\u5514\u4fc2\u79fb\u52d5\u76dc\u8cca\u968e\u6bb5');\n  if (pending.rollerId !== me.id) fail('\u53ea\u6709\u64f2\u5230 7 \u5605\u73a9\u5bb6\u53ef\u4ee5\u79fb\u52d5\u76dc\u8cca');\n  // \u8a2d\u5b9a\u88ab\u5c01\u9396\u5730\u5f62\uff08\u53ef\u4ee5\u5514\u63c0 = \u76dc\u8cca\u653e\u6c99\u6f20\uff0c\u5514\u5c01\u9396\u4efb\u4f55\u5730\u5f62\uff09\n  if (body.blocked) {\n    var owner = findPlayer(state, body.blocked.ownerId);\n    if (!owner) fail('\u88ab\u5c01\u9396\u5730\u5f62\u5605\u73a9\u5bb6\u5514\u5b58\u5728');\n    var building = null;\n    owner.buildings.forEach(function (b) { if (b.id === body.blocked.buildingId) building = b; });\n    if (!building) fail('\u88ab\u5c01\u9396\u5730\u5f62\u5605\u5efa\u7bc9\u5514\u5b58\u5728');\n    var hi = Math.floor(Number(body.blocked.hexIndex));\n    var hex = building.hexes[hi];\n    if (!hex || hex.resource === 'none') fail('\u55f0\u584a\u5730\u5f62\u5514\u53ef\u4ee5\u5c01\u9396');\n    state.robber = {\n      ownerId: owner.id, buildingId: building.id, hexIndex: hi,\n      number: hex.number, resource: hex.resource, ownerName: owner.name\n    };\n    logEvent(state, me.name + ' \u5c07\u76dc\u8cca\u653e\u55ba ' + owner.name + ' \u5efa\u7bc9\u65c1\u908a\u5605 ' +\n      hex.number + ' \u9ede' + RESOURCE_ZH[hex.resource] + '\u5730\u5f62\uff08\u5c01\u9396\u6d3e\u8cc7\u6e90\uff09');\n  } else {\n    state.robber = null;\n    logEvent(state, me.name + ' \u5c07\u76dc\u8cca\u79fb\u8d70\uff0c\u5514\u5c01\u9396\u4efb\u4f55\u5730\u5f62');\n  }\n  // \u5077\u5361\n  if (body.stealFromId) {\n    if (body.stealFromId === me.id) fail('\u5514\u53ef\u4ee5\u5077\u81ea\u5df1');\n    var victim = findPlayer(state, body.stealFromId);\n    if (!victim) fail('\u88ab\u5077\u73a9\u5bb6\u5514\u5b58\u5728');\n    if (totalCards(victim) === 0) fail(victim.name + ' \u5187\u724c\u53ef\u4ee5\u5077');\n    var pool = [];\n    RESOURCES.forEach(function (r) { for (var i = 0; i < victim.hand[r]; i++) pool.push(r); });\n    var stolen = pool[Math.floor(Math.random() * pool.length)];\n    victim.hand[stolen] -= 1;\n    me.hand[stolen] += 1;\n    notify(me, '\u4f60\u5077\u5230 ' + victim.name + ' \u4e00\u5f35\u300c' + RESOURCE_ZH[stolen] + '\u300d');\n    notify(victim, me.name + ' \u5077\u5497\u4f60\u4e00\u5f35\u300c' + RESOURCE_ZH[stolen] + '\u300d');\n    logEvent(state, me.name + ' \u5077\u5497 ' + victim.name + ' \u4e00\u5f35\u724c\uff08\u7a2e\u985e\u4fdd\u5bc6\uff09');\n  } else {\n    logEvent(state, me.name + ' \u5187\u5077\u4efb\u4f55\u4eba\u5605\u724c');\n  }\n  state.pending7 = null;\n}\n\n/* ================= \u5efa\u9020 / \u767c\u5c55\u5361 ================= */\n\nfunction build(state, me, body) {\n  requireTurn(state, me);\n  if (state.pending7) fail('\u8981\u5148\u8655\u7406\u5b8c\u76dc\u8cca\u5148\u53ef\u4ee5\u5efa\u9020');\n  var kind = body.kind;\n  if (!COSTS[kind]) fail('\u5efa\u9020\u7a2e\u985e\u5514\u5571');\n  if (!canAfford(me, COSTS[kind])) fail('\u8cc7\u6e90\u5514\u5920\uff0c\u8cbb\u7528\u4fc2 ' + bundleText(COSTS[kind]));\n  if (kind === 'road') {\n    if (me.roads >= LIMITS.road) fail('\u9053\u8def\u5df2\u9054\u4e0a\u9650 ' + LIMITS.road + ' \u689d');\n    payCost(me, COSTS.road); me.roads += 1;\n    logEvent(state, me.name + ' \u8d77\u5497\u4e00\u689d\u9053\u8def\uff08\u5171 ' + me.roads + ' \u689d\uff09');\n  } else if (kind === 'settlement') {\n    if (settlementsOf(me) + citiesOf(me) >= LIMITS.settlement + LIMITS.city) fail('\u5efa\u7bc9\u5df2\u9054\u4e0a\u9650');\n    if (settlementsOf(me) >= LIMITS.settlement) fail('\u6751\u838a\u5df2\u9054\u4e0a\u9650 ' + LIMITS.settlement + ' \u9593');\n    var hexes = cleanHexes(body.hexes || []);\n    payCost(me, COSTS.settlement);\n    me.buildings.push({ id: Utilities.getUuid(), type: 'settlement', hexes: hexes, starting: false, second: false });\n    logEvent(state, me.name + ' \u8d77\u5497\u4e00\u9593\u65b0\u6751\u838a\uff08' + publicScore(state, me) + ' \u5206\uff09');\n  } else if (kind === 'city') {\n    if (citiesOf(me) >= LIMITS.city) fail('\u57ce\u5e02\u5df2\u9054\u4e0a\u9650 ' + LIMITS.city + ' \u500b');\n    var target = null;\n    me.buildings.forEach(function (b) { if (b.id === body.buildingId && b.type === 'settlement') target = b; });\n    if (!target) fail('\u8acb\u63c0\u81ea\u5df1\u4e00\u9593\u6751\u838a\u5347\u7d1a\u505a\u57ce\u5e02');\n    payCost(me, COSTS.city);\n    target.type = 'city';\n    logEvent(state, me.name + ' \u5c07\u6751\u838a\u5347\u7d1a\u505a\u57ce\u5e02\uff08\u6d3e\u8cc7\u6e90\u8b8a\u96d9\u500d\uff0c' + publicScore(state, me) + ' \u5206\uff09');\n  } else if (kind === 'dev') {\n    payCost(me, COSTS.dev);\n    me.pendingDev += 1;\n    logEvent(state, me.name + ' \u8cb7\u5497\u4e00\u5f35\u767c\u5c55\u5361');\n    notify(me, '\u8acb\u55ba\u5be6\u9ad4\u724c\u5806\u62bd\u4e00\u5f35\u767c\u5c55\u5361\uff0c\u7136\u5f8c\u55ba\u7db2\u9801\u8a18\u9304\u4fc2\u54a9\u5361\uff08\u4fdd\u5bc6\uff09');\n  }\n}\n\nvar DEV_ZH = { knight: '\u9a0e\u58eb', vp: '\u52dd\u5229\u9ede', roadBuilding: '\u9053\u8def\u5efa\u8a2d', yearOfPlenty: '\u8c50\u6536\u4e4b\u5e74', monopoly: '\u58df\u65b7' };\n\nfunction recordDev(state, me, body) {\n  requirePhase(state, ['playing']);\n  if (me.pendingDev <= 0) fail('\u4f60\u5187\u672a\u8a18\u9304\u5605\u767c\u5c55\u5361');\n  if (DEV_TYPES.indexOf(body.type) === -1) fail('\u767c\u5c55\u5361\u7a2e\u985e\u5514\u5571');\n  me.pendingDev -= 1;\n  me.devCards[body.type] += 1;\n  notify(me, '\u5df2\u8a18\u9304\u767c\u5c55\u5361\uff1a' + DEV_ZH[body.type] + '\uff08\u5176\u4ed6\u4eba\u7747\u5514\u5230\uff09');\n}\n\nfunction playDev(state, me, body) {\n  requireTurn(state, me);\n  if (state.pending7) fail('\u8981\u5148\u8655\u7406\u5b8c\u76dc\u8cca\u5148\u53ef\u4ee5\u51fa\u767c\u5c55\u5361');\n  var type = body.type;\n  if (DEV_TYPES.indexOf(type) === -1 || type === 'vp') fail('\u5462\u7a2e\u5361\u5514\u53ef\u4ee5\u5481\u51fa\uff08\u52dd\u5229\u9ede\u5361\u81ea\u52d5\u8a08\u5206\uff0c\u5514\u4f7f\u51fa\uff09');\n  if ((me.devCards[type] || 0) <= 0) fail('\u4f60\u5187\u300c' + DEV_ZH[type] + '\u300d\u5361');\n  if (type === 'knight') {\n    me.devCards.knight -= 1;\n    me.playedKnights += 1;\n    logEvent(state, me.name + ' \u6253\u51fa\u9a0e\u58eb\uff08\u5171 ' + me.playedKnights + ' \u5f35\uff09');\n    updateHolders(state);\n  } else if (type === 'yearOfPlenty') {\n    var gain = cleanBundle(body.resources);\n    if (bundleTotal(gain) !== 2) fail('\u8c50\u6536\u4e4b\u5e74\u8981\u63c0\u5571\u5571 2 \u5f35\u8cc7\u6e90');\n    me.devCards.yearOfPlenty -= 1;\n    gainBundle(me, gain);\n    logEvent(state, me.name + ' \u6253\u51fa\u8c50\u6536\u4e4b\u5e74\uff0c\u62ce\u5497 2 \u5f35\u8cc7\u6e90');\n    notify(me, '\u8c50\u6536\u4e4b\u5e74\u6536\u5230 ' + bundleText(gain));\n  } else if (type === 'monopoly') {\n    var res = body.resource;\n    if (RESOURCES.indexOf(res) === -1) fail('\u8acb\u63c0\u8981\u58df\u65b7\u908a\u7a2e\u8cc7\u6e90');\n    me.devCards.monopoly -= 1;\n    var taken = 0;\n    state.players.forEach(function (p) {\n      if (p.id !== me.id) { taken += p.hand[res]; p.hand[res] = 0; }\n    });\n    me.hand[res] += taken;\n    logEvent(state, me.name + ' \u6253\u51fa\u58df\u65b7\uff08' + RESOURCE_ZH[res] + '\uff09\uff0c\u5171\u62ce\u8d70 ' + taken + ' \u5f35');\n  } else if (type === 'roadBuilding') {\n    var add = Math.min(2, LIMITS.road - me.roads);\n    if (add <= 0) fail('\u9053\u8def\u5df2\u9054\u4e0a\u9650\uff0c\u5514\u4f7f\u7528\u5462\u5f35\u5361');\n    me.devCards.roadBuilding -= 1;\n    me.roads += add;\n    logEvent(state, me.name + ' \u6253\u51fa\u9053\u8def\u5efa\u8a2d\uff0c\u514d\u8cbb\u8d77 ' + add + ' \u689d\u9053\u8def\uff08\u5171 ' + me.roads + ' \u689d\uff09');\n  }\n}\n\n/* ================= \u6e2f\u53e3 / \u9280\u884c\u4ea4\u6613 ================= */\n\nfunction setPorts(state, me, body) {\n  requirePhase(state, ['setup', 'playing']);\n  var ports = body.ports || {};\n  me.ports = {\n    generic: !!ports.generic, wood: !!ports.wood, brick: !!ports.brick,\n    sheep: !!ports.sheep, wheat: !!ports.wheat, ore: !!ports.ore\n  };\n  logEvent(state, me.name + ' \u66f4\u65b0\u5497\u6e2f\u53e3\u8a2d\u5b9a');\n}\n\nfunction bankRate(me, resource) {\n  if (me.ports[resource]) return 2;\n  if (me.ports.generic) return 3;\n  return 4;\n}\n\nfunction bankTrade(state, me, body) {\n  requireTurn(state, me);\n  if (state.pending7) fail('\u8981\u5148\u8655\u7406\u5b8c\u76dc\u8cca\u5148\u53ef\u4ee5\u4ea4\u6613');\n  var give = body.giveResource, receive = body.receiveResource;\n  if (RESOURCES.indexOf(give) === -1 || RESOURCES.indexOf(receive) === -1) fail('\u8acb\u63c0\u4ffe\u51fa\u540c\u62ce\u5165\u5605\u8cc7\u6e90');\n  if (give === receive) fail('\u4ffe\u51fa\u540c\u62ce\u5165\u5514\u53ef\u4ee5\u4fc2\u540c\u4e00\u7a2e\u8cc7\u6e90');\n  var rate = bankRate(me, give);\n  if ((me.hand[give] || 0) < rate) fail('\u4f60\u5f97 ' + (me.hand[give] || 0) + ' \u5f35' + RESOURCE_ZH[give] + '\uff0c\u9280\u884c\u4ea4\u6613\u8981 ' + rate + ' \u5f35');\n  me.hand[give] -= rate;\n  me.hand[receive] += 1;\n  logEvent(state, me.name + ' \u540c\u9280\u884c\u4ea4\u6613\uff1a' + rate + ' \u5f35' + RESOURCE_ZH[give] + ' \u63db 1 \u5f35' + RESOURCE_ZH[receive]);\n}\n\n/* ================= \u73a9\u5bb6\u4ea4\u6613 ================= */\n\nfunction offerTrade(state, me, body) {\n  requireTurn(state, me);\n  if (state.pending7) fail('\u8981\u5148\u8655\u7406\u5b8c\u76dc\u8cca\u5148\u53ef\u4ee5\u4ea4\u6613');\n  var give = cleanBundle(body.give), get = cleanBundle(body.get);\n  if (bundleTotal(give) === 0 || bundleTotal(get) === 0) fail('\u4ea4\u6613\u5169\u908a\u90fd\u8981\u6709\u8cc7\u6e90');\n  if (!canAfford(me, give)) fail('\u4f60\u5187\u5481\u591a\u8cc7\u6e90\u53ef\u4ee5\u4ffe\u51fa\uff1a' + bundleText(give));\n  var toId = body.toId || null;\n  if (toId) {\n    if (toId === me.id) fail('\u5514\u53ef\u4ee5\u540c\u81ea\u5df1\u4ea4\u6613');\n    if (!findPlayer(state, toId)) fail('\u4ea4\u6613\u5c0d\u8c61\u5514\u5b58\u5728');\n  }\n  var offer = {\n    id: Utilities.getUuid(), fromId: me.id, toId: toId,\n    give: give, get: get, status: 'open', t: Date.now()\n  };\n  state.offers.push(offer);\n  logEvent(state, me.name + ' \u63d0\u51fa\u4ea4\u6613' + (toId ? '\u4ffe ' + findPlayer(state, toId).name : '\uff08\u5168\u623f\uff09') +\n    '\uff1a\u4ffe ' + bundleText(give) + '\uff0c\u63db ' + bundleText(get));\n}\n\nfunction findOffer(state, offerId) {\n  for (var i = 0; i < state.offers.length; i++) {\n    if (state.offers[i].id === offerId && state.offers[i].status === 'open') return state.offers[i];\n  }\n  return null;\n}\n\nfunction respondTrade(state, me, body) {\n  requirePhase(state, ['playing']);\n  var offer = findOffer(state, body.offerId);\n  if (!offer) fail('\u5462\u500b\u4ea4\u6613\u63d0\u8b70\u5df2\u7d93\u5931\u6548');\n  if (offer.fromId === me.id) fail('\u5514\u53ef\u4ee5\u63a5\u53d7\u81ea\u5df1\u5605\u63d0\u8b70');\n  if (offer.toId && offer.toId !== me.id) fail('\u5462\u500b\u63d0\u8b70\u5514\u4fc2\u4ffe\u4f60\u5605');\n  var from = findPlayer(state, offer.fromId);\n  if (!body.accept) {\n    offer.status = 'rejected';\n    logEvent(state, me.name + ' \u62d2\u7d55\u5497 ' + from.name + ' \u5605\u4ea4\u6613\u63d0\u8b70');\n    return;\n  }\n  // \u63a5\u53d7\uff1a\u6aa2\u67e5\u96d9\u65b9\u8cc7\u6e90\uff0c\u5148\u4e00\u6b21\u904e\u904e\u6578\uff08\u6210\u500b doPost \u6709 LockService \u9396\u4f4f\uff0c\u5514\u6703\u649e\uff09\n  if (!canAfford(from, offer.give)) fail(from.name + ' \u5df2\u7d93\u5187\u8db3\u5920\u8cc7\u6e90\u5b8c\u6210\u4ea4\u6613');\n  if (!canAfford(me, offer.get)) fail('\u4f60\u5187\u5481\u591a\u8cc7\u6e90\uff1a\u8981\u4ffe ' + bundleText(offer.get));\n  payCost(from, offer.give); gainBundle(me, offer.give);\n  payCost(me, offer.get); gainBundle(from, offer.get);\n  offer.status = 'accepted';\n  // \u540c\u4e00\u56de\u5408\u5176\u4ed6 open \u63d0\u8b70\u4fdd\u7559\uff0c\u4f46\u4ffe\u51fa\u8005\u8cc7\u6e90\u5df2\u8b8a\uff0c\u63a5\u53d7\u6642\u6703\u518d\u6aa2\u67e5\n  logEvent(state, '\ud83e\udd1d ' + from.name + ' \u540c ' + me.name + ' \u4ea4\u6613\u6210\u529f\uff1a' +\n    from.name + ' \u4ffe ' + bundleText(offer.give) + '\uff0c' + me.name + ' \u4ffe ' + bundleText(offer.get));\n}\n\nfunction counterTrade(state, me, body) {\n  requirePhase(state, ['playing']);\n  var offer = findOffer(state, body.offerId);\n  if (!offer) fail('\u5462\u500b\u4ea4\u6613\u63d0\u8b70\u5df2\u7d93\u5931\u6548');\n  if (offer.fromId === me.id) fail('\u5514\u53ef\u4ee5\u9084\u50f9\u81ea\u5df1\u5605\u63d0\u8b70');\n  if (offer.toId && offer.toId !== me.id) fail('\u5462\u500b\u63d0\u8b70\u5514\u4fc2\u4ffe\u4f60\u5605');\n  var give = cleanBundle(body.give), get = cleanBundle(body.get);\n  if (bundleTotal(give) === 0 || bundleTotal(get) === 0) fail('\u9084\u50f9\u5169\u908a\u90fd\u8981\u6709\u8cc7\u6e90');\n  if (!canAfford(me, give)) fail('\u4f60\u5187\u5481\u591a\u8cc7\u6e90\u53ef\u4ee5\u4ffe\u51fa\uff1a' + bundleText(give));\n  offer.status = 'countered';\n  state.offers.push({\n    id: Utilities.getUuid(), fromId: me.id, toId: offer.fromId,\n    give: give, get: get, status: 'open', t: Date.now(), counter: true\n  });\n  logEvent(state, me.name + ' \u9084\u50f9\u4ffe ' + findPlayer(state, offer.fromId).name +\n    '\uff1a\u4ffe ' + bundleText(give) + '\uff0c\u63db ' + bundleText(get));\n}\n\n/* ================= \u5176\u4ed6\u56de\u5408\u64cd\u4f5c ================= */\n\nfunction setLongestRoad(state, me, body) {\n  requirePhase(state, ['playing']);\n  var n = Math.floor(Number(body.length));\n  if (isNaN(n) || n < 0 || n > LIMITS.road) fail('\u6700\u9577\u9053\u8def\u9577\u5ea6\u8981\u4fc2 0 \u81f3 ' + LIMITS.road);\n  if (n > me.roads) fail('\u4f60\u7e3d\u5171\u5f97 ' + me.roads + ' \u689d\u9053\u8def\uff0c\u9023\u7e8c\u9577\u5ea6\u5514\u53ef\u4ee5\u5927\u904e\u7e3d\u6578');\n  me.longestRoad = n;\n  logEvent(state, me.name + ' \u7533\u5831\u6700\u9577\u9023\u7e8c\u9053\u8def ' + n + ' \u6bb5');\n  updateHolders(state);\n}\n\nfunction adjustResource(state, me, body) {\n  requirePhase(state, ['setup', 'playing']);\n  var res = body.resource;\n  if (RESOURCES.indexOf(res) === -1) fail('\u8cc7\u6e90\u7a2e\u985e\u5514\u5571');\n  var delta = Math.floor(Number(body.delta) || 0);\n  if (!delta || Math.abs(delta) > 10) fail('\u8abf\u6574\u6578\u91cf\u8981\u4fc2 -10 \u81f3 +10\uff08\u5514\u53ef\u4ee5\u4fc2 0\uff09');\n  if (me.hand[res] + delta < 0) fail('\u4f60\u5f97 ' + me.hand[res] + ' \u5f35' + RESOURCE_ZH[res] + '\uff0c\u5514\u53ef\u4ee5\u6e1b\u5230\u8ca0\u6578');\n  me.hand[res] += delta;\n  logEvent(state, me.name + ' \u624b\u52d5\u4fee\u6b63\u8cc7\u6e90\uff1a' + RESOURCE_ZH[res] + ' ' + (delta > 0 ? '+' : '') + delta);\n}\n\nfunction endTurn(state, me) {\n  requireTurn(state, me);\n  if (state.pending7) fail('\u8981\u5148\u8655\u7406\u5b8c\u76dc\u8cca\uff08\u68c4\u724c\uff0f\u5077\u5361\uff09\u5148\u53ef\u4ee5\u7d50\u675f\u56de\u5408');\n  if (!state.hasRolled) fail('\u8981\u5148\u64f2\u9ab0\u5148\u53ef\u4ee5\u7d50\u675f\u56de\u5408');\n  state.offers.forEach(function (o) { if (o.status === 'open') o.status = 'expired'; });\n  state.turnIndex += 1;\n  if (state.turnIndex >= state.order.length) {\n    state.turnIndex = 0;\n    state.round += 1;\n  }\n  state.hasRolled = false;\n  state.lastDice = null;\n  var next = currentPlayer(state);\n  logEvent(state, me.name + ' \u7d50\u675f\u56de\u5408\u3002\u8f2a\u5230 ' + (next ? next.name : '') + '\uff08\u7b2c ' + state.round + ' \u8f2a\uff09');\n}\n\n/* ================= Undo ================= */\n\nfunction pushSnapshot(state) {\n  var copy = JSON.parse(JSON.stringify(state));\n  copy.snapshots = [];\n  if (copy.log.length > 30) copy.log = copy.log.slice(-30);\n  state.snapshots.push(copy);\n  if (state.snapshots.length > MAX_SNAPSHOTS) {\n    state.snapshots = state.snapshots.slice(-MAX_SNAPSHOTS);\n  }\n}\n\nfunction undo(state, me) {\n  requireHost(state, me);\n  if (!state.snapshots.length) fail('\u5187\u5f97\u518d\u5fa9\u539f');\n  var prev = state.snapshots.pop();\n  prev.snapshots = state.snapshots;\n  logEvent(prev, '\u623f\u4e3b\u5fa9\u539f\u5497\u4e0a\u4e00\u6b65');\n  return prev;\n}\n\n/* ================= \u5c0d\u5916\u72c0\u614b\uff08\u79c1\u4eba\u624b\u724c\u904e\u6ffe\uff09 ================= */\n\nfunction publicState(state, viewerId) {\n  var finished = state.phase === 'finished';\n  var players = state.players.map(function (p) {\n    var isSelf = p.id === viewerId;\n    var devTotal = DEV_TYPES.reduce(function (t, k) { return t + (p.devCards[k] || 0); }, 0) + (p.pendingDev || 0);\n    var out = {\n      id: p.id, name: p.name, color: p.color, isSelf: isSelf,\n      isHost: p.id === state.hostId,\n      totalCards: totalCards(p),\n      publicScore: publicScore(state, p),\n      settlements: settlementsOf(p), cities: citiesOf(p), roads: p.roads,\n      playedKnights: p.playedKnights, longestRoad: p.longestRoad,\n      ports: p.ports, readySetup: p.readySetup, orderRoll: p.orderRoll,\n      buildings: p.buildings, // \u5efa\u7bc9\u540c\u76f8\u9130\u5730\u5f62\u4fc2\u516c\u958b\u68cb\u76e4\u8cc7\u8a0a\n      production: productionTable(state, p),\n      devCardCount: devTotal,\n      hasLongestRoad: state.longestRoadHolder === p.id,\n      hasLargestArmy: state.largestArmyHolder === p.id\n    };\n    if (isSelf || finished) {\n      out.totalScore = totalScore(state, p);\n      out.vpCards = p.devCards.vp || 0;\n    }\n    if (isSelf) {\n      out.hand = p.hand;\n      out.devCards = p.devCards;\n      out.pendingDev = p.pendingDev;\n      out.notices = (p.notices || []).slice(-5);\n    }\n    return out;\n  });\n  var cur = state.phase === 'playing' || finished ? currentPlayer(state) : null;\n  return {\n    code: state.code, phase: state.phase, maxPlayers: state.maxPlayers,\n    hasPassword: state.hasPassword, hostId: state.hostId, viewerId: viewerId,\n    players: players, order: state.order, orderMethod: state.orderMethod,\n    snakeOrder: state.order.concat(state.order.slice().reverse()),\n    turnIndex: state.turnIndex, round: state.round,\n    currentPlayerId: cur ? cur.id : null,\n    hasRolled: state.hasRolled, lastDice: state.lastDice,\n    robber: state.robber, pending7: state.pending7,\n    offers: state.offers.filter(function (o) { return o.status === 'open'; }),\n    winnerId: state.winnerId,\n    expiresAt: state.expiresAt,\n    log: state.log.slice(-60)\n  };\n}\n";
+
+const RES = ['wood','brick','sheep','wheat','ore'];
+const RES_ZH = {wood:'木',brick:'磚',sheep:'羊',wheat:'麥',ore:'礦'};
+const RES_ICON = {wood:'🪵',brick:'🧱',sheep:'🐑',wheat:'🌾',ore:'⛏️'};
+const COLOR_ZH = {red:'紅',blue:'藍',orange:'橙',white:'白',green:'綠',brown:'啡'};
+const COLOR_HEX = {red:'#d32f2f',blue:'#1565c0',orange:'#ef6c00',white:'#fafafa',green:'#2e7d32',brown:'#6d4c41'};
+const DEV_ZH = {knight:'騎士',vp:'勝利點',roadBuilding:'道路建設',yearOfPlenty:'豐收之年',monopoly:'壟斷'};
+const HEX_NUMBERS = [2,3,4,5,6,8,9,10,11,12];
+
+let identity = loadJSON('catan_identity', null);       // {code,playerId,token,name}
+let demoIdentities = loadJSON('catan_demo_identities', []);
+let state = null, version = 0, busy = false;
+let tradeGive = zeroBundle(), tradeGet = zeroBundle(), discardSel = zeroBundle();
+let counterFor = null, counterGive = zeroBundle(), counterGet = zeroBundle();
+
+function zeroBundle(){ return {wood:0,brick:0,sheep:0,wheat:0,ore:0}; }
+function loadJSON(k, d){ try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch(e){ return d; } }
+function saveJSON(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function toast(msg){ const t=document.getElementById('toast'); t.textContent=msg; t.style.display='block'; clearTimeout(t._h); t._h=setTimeout(()=>t.style.display='none', 3600); }
+function me(){ return state ? state.players.find(p=>p.isSelf) : null; }
+function playerById(id){ return state ? state.players.find(p=>p.id===id) : null; }
+function bundleText(b){ const parts=RES.filter(r=>b&&b[r]).map(r=>RES_ZH[r]+'×'+b[r]); return parts.length?parts.join('、'):'（無）'; }
+
+/* ================= API 層 ================= */
+async function api(body){
+  if (DEMO) return demoApi(body);
+  const res = await fetch(API_URL, {
+    method: 'POST',
+    headers: {'Content-Type':'text/plain;charset=utf-8'}, // 避開 CORS preflight
+    body: JSON.stringify(body),
+    redirect: 'follow'
+  });
+  if (!res.ok) throw new Error('網絡錯誤（HTTP '+res.status+'）');
+  return res.json();
+}
+
+let _demoDoPost = null;
+function demoBackend(){
+  if (_demoDoPost) return _demoDoPost;
+  const KEY = 'catan_demo_rows';
+  const loadRows = () => loadJSON(KEY, []);
+  const saveRows = (r) => saveJSON(KEY, r);
+  const sheet = {
+    getDataRange: () => ({ getValues: () => loadRows().map(r=>r.slice()) }),
+    appendRow: (r) => { const rows=loadRows(); rows.push(r.slice()); saveRows(rows); },
+    deleteRow: (n) => { const rows=loadRows(); rows.splice(n-1,1); saveRows(rows); },
+    setFrozenRows: () => {},
+    getRange: (row,col,numRows,numCols) => ({ setValues: (vals) => {
+      const rows=loadRows();
+      for(let i=0;i<numRows;i++){ while(rows.length<row+i) rows.push([]);
+        for(let j=0;j<numCols;j++) rows[row+i-1][col+j-1]=vals[i][j]; }
+      saveRows(rows);
+    }})
+  };
+  let created = loadRows().length > 0;
+  const shims = {
+    LockService: { getScriptLock: () => ({waitLock(){},releaseLock(){}}) },
+    ContentService: { MimeType:{JSON:'application/json'},
+      createTextOutput: (s)=>({ _s:s, setMimeType(){return this;}, getContent(){return this._s;} }) },
+    Utilities: {
+      getUuid: () => (crypto.randomUUID ? crypto.randomUUID() :
+        'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return (c=='x'?r:(r&0x3|0x8)).toString(16);})),
+      DigestAlgorithm:{SHA_256:'SHA_256'}, Charset:{UTF_8:'UTF-8'},
+      // 示範模式專用嘅簡化雜湊（正式後台用真 SHA-256）
+      computeDigest: (algo, s) => { const out=[]; let h1=0xdeadbeef, h2=0x41c6ce57;
+        const str=String(s);
+        for(let k=0;k<32;k++){ for(let i=0;i<str.length;i++){ const ch=str.charCodeAt(i)+k;
+          h1=Math.imul(h1^ch,2654435761); h2=Math.imul(h2^ch,1597334677); }
+          out.push(((h1^h2)>>>((k%4)*8))&0xff); }
+        return out.map(b=>b>127?b-256:b); }
+    },
+    SpreadsheetApp: { getActiveSpreadsheet: () => ({
+      getSheetByName: () => created ? sheet : null,
+      insertSheet: () => { created = true; return sheet; }
+    })}
+  };
+  const factory = new Function('LockService','ContentService','Utilities','SpreadsheetApp',
+    DEMO_BACKEND_SOURCE + '\nreturn { doPost: doPost, doGet: doGet };');
+  _demoDoPost = factory(shims.LockService, shims.ContentService, shims.Utilities, shims.SpreadsheetApp).doPost;
+  return _demoDoPost;
+}
+function demoApi(body){
+  const out = demoBackend()({ postData:{ contents: JSON.stringify(body) } });
+  return JSON.parse(out.getContent());
+}
+
+async function call(body, opts){
+  opts = opts || {};
+  if (busy && !opts.poll) return null;
+  if (!opts.poll) busy = true;
+  try {
+    const payload = Object.assign({}, body);
+    if (identity && payload.code === undefined && body.action !== 'createRoom' && body.action !== 'joinRoom') {
+      payload.code = identity.code; payload.playerId = identity.playerId; payload.token = identity.token;
+    }
+    const res = await api(payload);
+    if (!res.ok) { if (!opts.poll) toast('⚠️ ' + (res.error || '操作失敗')); return res; }
+    if (res.state) { state = res.state; version = res.version; render(); }
+    else if (res.version) version = res.version;
+    return res;
+  } catch(e) {
+    if (!opts.poll) toast('⚠️ 連唔到後台：' + e.message);
+    return null;
+  } finally { if (!opts.poll) busy = false; }
+}
+
+let polling = false;
+async function poll(){
+  if (!identity || document.hidden || polling) return;
+  polling = true;
+  try {
+    const res = await call({action:'getState', sinceVersion: version}, {poll:true});
+    if (res && res.ok === false) { /* 身份失效等，唔好彈 toast 滋擾 */ }
+  } finally { polling = false; }
+}
+setInterval(poll, 4000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
+
+function setIdentity(id){
+  identity = id; saveJSON('catan_identity', id);
+  if (DEMO && id) {
+    demoIdentities = demoIdentities.filter(d => !(d.code===id.code && d.playerId===id.playerId));
+    demoIdentities.push(id); saveJSON('catan_demo_identities', demoIdentities);
+  }
+}
+function leaveRoom(){
+  if (!confirm('離開呢間房？（之後要用房號重新加入，遊戲進行中就入唔返）')) return;
+  identity = null; state = null; version = 0; saveJSON('catan_identity', null); render();
+}
+/* ================= 畫面 ================= */
+function preserveInputs(){
+  const saved = {};
+  document.querySelectorAll('#app input[id], #app select[id]').forEach(el => {
+    saved[el.id] = el.type === 'checkbox' ? el.checked : el.value;
+  });
+  return saved;
+}
+function restoreInputs(saved){
+  Object.keys(saved).forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    if (el.type === 'checkbox') el.checked = saved[id]; else el.value = saved[id];
+  });
+}
+function render(){
+  const saved = preserveInputs();
+  const app = document.getElementById('app');
+  let html = '<h1>🏝️ 卡坦島計分及資源工具</h1><div class="sub">實體棋盤輔助工具 — 計分、自動派資源、交易</div>';
+  if (DEMO) html += '<div class="demo-banner">🧪 <b>本機試用模式（示範模式）</b>：未接後台，資料只存喺呢部裝置，唔會同步去其他手機。可以開房後用「模擬新玩家」自己試晒成個流程。部署後填入 API_URL 就會變正式版。</div>';
+  if (!identity || !state) html += viewHome();
+  else if (state.phase === 'lobby') html += viewLobby();
+  else if (state.phase === 'setup') html += viewSetup();
+  else html += viewGame();
+  app.innerHTML = html;
+  restoreInputs(saved);
+  const qrEl = document.getElementById('qr');
+  if (qrEl && window.QRCode) {
+    try { new QRCode(qrEl, { text: joinLink(), width: 180, height: 180 }); }
+    catch(e){ qrEl.innerHTML = '<span class="muted">QR 載入失敗，請用下面連結</span>'; }
+  } else if (qrEl) {
+    qrEl.innerHTML = '<span class="muted">QR 載入失敗，請用下面連結</span>';
+  }
+}
+function joinLink(){
+  const base = location.origin === 'null' || location.protocol === 'file:'
+    ? location.href.split('?')[0] : location.origin + location.pathname;
+  return base + '?room=' + (state ? state.code : '');
+}
+function colorOptions(selected){
+  return Object.keys(COLOR_ZH).map(c =>
+    '<option value="'+c+'"'+(c===selected?' selected':'')+'>'+COLOR_ZH[c]+'色</option>').join('');
+}
+function dot(p){ return '<span class="dot" style="background:'+COLOR_HEX[p.color]+'"></span>'; }
+
+function viewHome(){
+  const params = new URLSearchParams(location.search);
+  const roomPrefill = (params.get('room') || '').toUpperCase();
+  let html = '';
+  if (identity && !state) {
+    html += '<div class="card"><h2>返去之前間房</h2><p>房號 <b>'+esc(identity.code)+'</b>，玩家 '+esc(identity.name||'')+'</p>' +
+      '<div class="btnrow"><button class="green" onclick="resumeRoom()">重新連接</button>' +
+      '<button class="danger" onclick="leaveRoom()">唔要呢間房</button></div></div>';
+  }
+  html += '<div class="card"><h2>開新房（房主）</h2>' +
+    '<label>你個名</label><input id="createName" maxlength="20" placeholder="例如：阿明">' +
+    '<div class="row"><div><label>顏色</label><select id="createColor">'+colorOptions('red')+'</select></div>' +
+    '<div><label>人數上限</label><select id="createMax">' +
+      [2,3,4,5,6].map(n=>'<option value="'+n+'"'+(n===4?' selected':'')+'>'+n+' 人</option>').join('') +
+    '</select></div></div>' +
+    '<label>房間密碼（可留空 = 冇密碼）</label><input id="createPassword" type="text" autocomplete="off" placeholder="留空就唔使密碼">' +
+    '<button class="primary" onclick="createRoom()">開房</button></div>';
+  html += '<div class="card"><h2>入房</h2>' +
+    '<label>房號</label><input id="joinCode" maxlength="6" style="text-transform:uppercase" value="'+esc(roomPrefill)+'" placeholder="6 位房號">' +
+    '<label>你個名</label><input id="joinName" maxlength="20" placeholder="例如：阿強">' +
+    '<label>顏色</label><select id="joinColor">'+colorOptions('blue')+'</select>' +
+    '<label>房間密碼（冇密碼就留空）</label><input id="joinPassword" type="text" autocomplete="off">' +
+    '<button class="primary" onclick="joinRoomUI()">入房</button></div>';
+  if (DEMO) html += '<div class="card"><h2>試用模式工具</h2><p class="muted">清除本機試用資料，重新開始試。</p>' +
+    '<button class="danger" onclick="resetDemo()">清除試用資料</button></div>';
+  return html;
+}
+
+async function createRoom(){
+  const res = await call({action:'createRoom',
+    name: val('createName'), color: val('createColor'),
+    maxPlayers: Number(val('createMax')), password: val('createPassword')});
+  if (res && res.ok) { setIdentity({code:res.code, playerId:res.playerId, token:res.token, name:val('createName')}); state=res.state; version=res.version; render(); }
+}
+async function joinRoomUI(){
+  const res = await call({action:'joinRoom',
+    code: val('joinCode').trim().toUpperCase(), name: val('joinName'),
+    color: val('joinColor'), password: val('joinPassword')});
+  if (res && res.ok) { setIdentity({code:res.code, playerId:res.playerId, token:res.token, name:val('joinName')}); state=res.state; version=res.version; render(); }
+}
+async function resumeRoom(){
+  version = 0;
+  const res = await call({action:'getState'});
+  if (res && res.ok === false) toast('返唔到間房，可能已過期');
+}
+function val(id){ const el=document.getElementById(id); return el ? el.value : ''; }
+function resetDemo(){
+  if (!confirm('清除晒本機試用房間同身份？')) return;
+  localStorage.removeItem('catan_demo_rows');
+  localStorage.removeItem('catan_demo_identities');
+  identity = null; state = null; demoIdentities = []; saveJSON('catan_identity', null);
+  location.reload();
+}
+
+function roomHeader(){
+  let html = '<div class="card"><div class="muted" style="text-align:center">房號</div>' +
+    '<div class="code">'+esc(state.code)+'</div>' +
+    '<div class="qr" id="qr"></div>' +
+    '<p class="muted" style="word-break:break-all;text-align:center">入房連結：'+esc(joinLink())+'</p>' +
+    '<div class="btnrow"><button class="small" onclick="copyLink()">複製入房連結</button>' +
+    '<button class="small danger" onclick="leaveRoom()">離開房間</button></div>';
+  if (DEMO) {
+    const others = demoIdentities.filter(d=>d.code===state.code);
+    html += '<h3>🧪 試用：切換玩家</h3><div class="btnrow">' +
+      others.map(d=>'<button class="small'+(identity.playerId===d.playerId?' green':'')+'" onclick="switchDemoPlayer(\''+d.playerId+'\')">'+esc(d.name)+'</button>').join('') +
+      '<button class="small" onclick="addDemoPlayer()">＋模擬新玩家加入</button></div>';
+  }
+  return html + '</div>';
+}
+function copyLink(){
+  const link = joinLink();
+  if (navigator.clipboard) navigator.clipboard.writeText(link).then(()=>toast('已複製連結'),()=>toast(link));
+  else toast(link);
+}
+function switchDemoPlayer(playerId){
+  const d = demoIdentities.find(x=>x.playerId===playerId && x.code===state.code);
+  if (!d) return;
+  identity = d; saveJSON('catan_identity', d); version = 0; poll().then(render);
+}
+async function addDemoPlayer(){
+  const name = prompt('模擬新玩家個名：');
+  if (!name) return;
+  const used = state.players.map(p=>p.color);
+  const color = Object.keys(COLOR_ZH).find(c=>!used.includes(c));
+  if (!color) { toast('冇顏色剩'); return; }
+  const password = state.hasPassword ? (prompt('房間密碼：') || '') : '';
+  const res = await api({action:'joinRoom', code:state.code, name, color, password});
+  if (!res.ok) { toast('⚠️ '+res.error); return; }
+  setIdentity({code:res.code, playerId:res.playerId, token:res.token, name});
+  state = res.state; version = res.version; render();
+  toast('已切換做 '+name+'（'+COLOR_ZH[color]+'色）');
+}
+
+function playerList(showOrder){
+  const ordered = showOrder ? state.order.map(playerById).filter(Boolean) : state.players;
+  return ordered.map((p,i) =>
+    '<div class="player">'+dot(p)+'<div class="grow"><b>'+(showOrder?(i+1)+'. ':'')+esc(p.name)+'</b>' +
+    (p.isSelf?' <span class="pill">你</span>':'')+(p.isHost?' <span class="pill">房主</span>':'') +
+    (p.orderRoll?' <span class="pill">擲到 '+p.orderRoll.total+' 點</span>':'') +
+    '<div class="muted">'+COLOR_ZH[p.color]+'色</div></div>' +
+    (state.phase==='lobby' && me() && me().isHost && !p.isHost
+      ? '<button class="small danger" onclick="removePlayer(\''+p.id+'\')">移除</button>' : '') +
+    '</div>').join('');
+}
+
+function viewLobby(){
+  const mine = me();
+  let html = roomHeader();
+  html += '<div class="card"><h2>等候室（'+state.players.length+' / '+state.maxPlayers+' 人）</h2>' +
+    '<p class="muted">俾朋友 scan 上面 QR 或者輸入房號加入。'+(state.hasPassword?'呢間房有密碼，要另外話俾朋友知。':'')+'</p>' +
+    playerList(true) +
+    '<h3>開局放棋次序（蛇形）</h3><p>'+state.snakeOrder.map(id=>esc(playerById(id).name)).join(' → ')+'</p>' +
+    '<h3>正式回合次序</h3><p>'+state.order.map(id=>esc(playerById(id).name)).join(' → ')+'</p></div>';
+  if (mine && mine.isHost) {
+    html += '<div class="card"><h2>房主：揀先後次序</h2>' +
+      '<h3>手動排（撳 ↑ ↓）</h3>' +
+      state.order.map((id,i)=>{ const p=playerById(id); return '<div class="player">'+dot(p)+
+        '<div class="grow"><b>'+(i+1)+'. '+esc(p.name)+'</b></div>' +
+        '<button class="small" onclick="moveOrder('+i+',-1)">↑</button>' +
+        '<button class="small" onclick="moveOrder('+i+',1)">↓</button></div>'; }).join('') +
+      '<div class="btnrow"><button onclick="call({action:\'shuffleOrder\'})">🎲 隨機洗牌</button>' +
+      '<button onclick="call({action:\'rollOrder\'})">🎲 擲骰定次序</button></div>' +
+      '<p class="muted">擲骰：每人兩粒骰，點數大行先；同分即時重擲決勝。</p>' +
+      '<button class="primary" onclick="call({action:\'lockOrder\'})">鎖定次序，開始設定村莊 →</button></div>';
+  } else {
+    html += '<div class="card"><p>等房主排次序同開始設定…</p></div>';
+  }
+  html += logCard();
+  return html;
+}
+function moveOrder(i, dir){
+  const order = state.order.slice();
+  const j = i + dir;
+  if (j < 0 || j >= order.length) return;
+  [order[i], order[j]] = [order[j], order[i]];
+  call({action:'setOrderManual', order});
+}
+function removePlayer(id){ if (confirm('移除呢位玩家？')) call({action:'removePlayer', targetId:id}); }
+
+function hexEditor(prefix, buildings){
+  let html = '';
+  buildings.forEach((b, bi) => {
+    html += '<h3>'+(bi===0?'第一間村莊':'第二間村莊（起始資源由呢間派）')+'</h3>';
+    for (let hi=0; hi<3; hi++) {
+      const hex = (b.hexes && b.hexes[hi]) || {number:6, resource:'none'};
+      html += '<div class="hexrow">' +
+        '<select id="'+prefix+'-n-'+bi+'-'+hi+'">' +
+          HEX_NUMBERS.map(n=>'<option value="'+n+'"'+(n===hex.number?' selected':'')+'>'+n+' 點</option>').join('') +
+        '</select>' +
+        '<select id="'+prefix+'-r-'+bi+'-'+hi+'">' +
+          '<option value="none"'+(hex.resource==='none'?' selected':'')+'>無／沙漠</option>' +
+          RES.map(r=>'<option value="'+r+'"'+(r===hex.resource?' selected':'')+'>'+RES_ICON[r]+' '+RES_ZH[r]+'</option>').join('') +
+        '</select></div>';
+    }
+  });
+  return html;
+}
+function readHexEditor(prefix, count){
+  const buildings = [];
+  for (let bi=0; bi<count; bi++) {
+    const hexes = [];
+    for (let hi=0; hi<3; hi++) {
+      const resource = val(prefix+'-r-'+bi+'-'+hi);
+      if (resource !== 'none') hexes.push({number:Number(val(prefix+'-n-'+bi+'-'+hi)), resource});
+    }
+    buildings.push({hexes});
+  }
+  return buildings;
+}
+function productionText(production){
+  const nums = Object.keys(production||{}).sort((a,b)=>a-b);
+  if (!nums.length) return '（未有派資源設定）';
+  return nums.map(n=>'擲 '+n+'：'+bundleText(production[n])).join('；');
+}
+
+function viewSetup(){
+  const mine = me();
+  let html = roomHeader();
+  html += '<div class="card"><h2>開局設定</h2>' +
+    '<p class="muted">按實體棋盤，輸入你 2 間起始村莊每間相鄰嘅地形（點數＋資源，最多 3 塊；冇就揀「無／沙漠」）。' +
+    '之後擲骰系統會自動按呢個設定派資源。第二間村莊相鄰資源會做起始手牌。</p>' +
+    '<p>回合次序：'+state.order.map(id=>esc(playerById(id).name)).join(' → ')+'</p>' +
+    '<p class="muted">蛇形放棋：'+state.snakeOrder.map(id=>esc(playerById(id).name)).join(' → ')+'</p></div>';
+  html += '<div class="card"><h2>我嘅村莊</h2>' +
+    hexEditor('setup', mine.buildings.length===2 ? mine.buildings : [{hexes:[]},{hexes:[]}]) +
+    '<button class="primary" onclick="saveSetup()">儲存設定</button>' +
+    (mine.readySetup ? '<p>✅ 已儲存。你嘅派資源表：<br>'+esc(productionText(mine.production))+'</p>' : '') +
+    '</div>';
+  html += '<div class="card"><h2>玩家設定進度</h2>' +
+    state.players.map(p=>'<div class="player">'+dot(p)+'<div class="grow"><b>'+esc(p.name)+'</b></div>'+
+      '<span>'+(p.readySetup?'✅ 完成':'⏳ 未完成')+'</span></div>').join('');
+  if (mine.isHost) {
+    const allReady = state.players.every(p=>p.readySetup);
+    html += '<button class="primary" '+(allReady?'':'disabled')+' onclick="call({action:\'startGame\'})">開始遊戲</button>' +
+      (allReady?'':'<button class="danger" style="width:100%;margin-top:8px" onclick="forceStart()">未齊人都要強制開始</button>');
+  } else html += '<p class="muted">等房主開始遊戲…</p>';
+  html += '</div>' + logCard();
+  return html;
+}
+function saveSetup(){ call({action:'saveSetup', buildings: readHexEditor('setup', 2)}).then(()=>toast('已儲存村莊設定')); }
+function forceStart(){ if (confirm('仲有人未完成設定，未設定嘅人唔會收到起始資源同自動派資源。確定強制開始？')) call({action:'startGame', force:true}); }
+
+function logCard(){
+  return '<div class="card"><h2>事件紀錄</h2><div class="log">' +
+    state.log.slice().reverse().map(l=>'<div>'+esc(l.text)+'</div>').join('') + '</div></div>';
+}
+
+/* ================= 遊戲主畫面 ================= */
+function counterRows(bundle, fnName){
+  return RES.map(r =>
+    '<div class="counter"><div class="grow">'+RES_ICON[r]+' '+RES_ZH[r]+'</div>' +
+    '<button class="small" onclick="'+fnName+'(\''+r+'\',-1)">−</button>' +
+    '<span class="val">'+(bundle[r]||0)+'</span>' +
+    '<button class="small" onclick="'+fnName+'(\''+r+'\',1)">＋</button></div>').join('');
+}
+function bump(bundle, r, d){ bundle[r] = Math.max(0, Math.min(20, (bundle[r]||0)+d)); render(); }
+function bumpGive(r,d){ bump(tradeGive,r,d); }
+function bumpGet(r,d){ bump(tradeGet,r,d); }
+function bumpDiscard(r,d){ bump(discardSel,r,d); }
+function bumpCounterGive(r,d){ bump(counterGive,r,d); }
+function bumpCounterGet(r,d){ bump(counterGet,r,d); }
+function bundleSum(b){ return RES.reduce((t,r)=>t+(b[r]||0),0); }
+
+function viewGame(){
+  const mine = me();
+  const cur = playerById(state.currentPlayerId);
+  const myTurn = cur && cur.id === mine.id && state.phase === 'playing';
+  let html = '';
+  if (state.phase === 'finished') {
+    const w = playerById(state.winnerId);
+    html += '<div class="winner">🏆 '+esc(w?w.name:'')+' 勝出！</div>';
+  } else {
+    html += '<div class="turnbar'+(myTurn?' mine':'')+'">第 '+state.round+' 輪 — ' +
+      (myTurn ? '輪到你！' : '輪到 '+esc(cur?cur.name:'')+' 嘅回合') + '</div>';
+  }
+  if (state.lastDice) html += '<div class="card" style="text-align:center"><div class="dice">🎲 '+state.lastDice[0]+' ＋ '+state.lastDice[1]+' ＝ '+(state.lastDice[0]+state.lastDice[1])+'</div></div>';
+  if (state.robber) html += '<div class="alert">🦹 盜賊封鎖緊 '+esc(state.robber.ownerName)+' 建築旁邊嘅 '+state.robber.number+' 點'+RES_ZH[state.robber.resource]+'地形，擲中都唔派。</div>';
+  (mine.notices||[]).slice(-3).forEach(n => { html += '<div class="notice">🔔 '+esc(n.text)+'</div>'; });
+
+  html += pending7Card(mine);
+
+  // 我嘅手牌
+  html += '<div class="card"><h2>我嘅資源（共 '+mine.totalCards+' 張）</h2><div class="hand">' +
+    RES.map(r=>'<div class="res"><div class="icon">'+RES_ICON[r]+'</div><div class="num">'+mine.hand[r]+'</div>' +
+      '<div class="name">'+RES_ZH[r]+'</div>' +
+      '<button onclick="adjust(\''+r+'\',-1)">−</button><button onclick="adjust(\''+r+'\',1)">＋</button></div>').join('') +
+    '</div><p class="muted">＋／− 係手動修正（會入紀錄）。公開分 '+mine.publicScore+'，連保密勝利點卡總分 '+mine.totalScore+' 分。</p>' +
+    '<p class="muted">派資源表：'+esc(productionText(mine.production))+'</p></div>';
+
+  // 回合操作
+  if (state.phase === 'playing') {
+    html += '<div class="card"><h2>回合操作</h2>';
+    if (myTurn) {
+      html += '<div class="btnrow">' +
+        '<button class="green" '+(state.hasRolled||state.pending7?'disabled':'')+' onclick="call({action:\'rollDice\'})">🎲 擲骰</button>' +
+        '<button '+(state.hasRolled&&!state.pending7?'':'disabled')+' onclick="call({action:\'endTurn\'})">結束回合 →</button></div>' +
+        '<p class="muted">'+(state.hasRolled?'已擲骰，可以建造／交易，搞掂就結束回合。':'先擲骰，系統會自動派資源俾所有人。')+'</p>';
+    } else html += '<p class="muted">等 '+esc(cur?cur.name:'')+' 操作…（畫面每 3 秒自動更新）</p>';
+    html += '</div>';
+    if (myTurn && !state.pending7) html += buildCard(mine) + devCard(mine) + tradeCard(mine);
+    else if (mine.pendingDev > 0) html += devCard(mine);
+    html += offersCard(mine);
+    html += portsCard(mine) + longestRoadCard(mine);
+  }
+
+  // 所有玩家
+  html += '<div class="card"><h2>所有玩家</h2>' +
+    state.order.map(id=>playerById(id)).filter(Boolean).map(p =>
+      '<div class="player">'+dot(p)+'<div class="grow"><b>'+esc(p.name)+'</b>' +
+      (p.isSelf?' <span class="pill">你</span>':'') +
+      (state.currentPlayerId===p.id&&state.phase==='playing'?' <span class="pill">回合中</span>':'') +
+      '<div class="muted">公開分 '+p.publicScore+'｜資源卡 '+p.totalCards+' 張｜村莊 '+p.settlements+'｜城市 '+p.cities+
+      '｜道路 '+p.roads+'｜騎士 '+p.playedKnights+'｜發展卡 '+p.devCardCount+' 張'+
+      (p.hasLongestRoad?'｜🛣️ 最長道路':'')+(p.hasLargestArmy?'｜⚔️ 最大軍隊':'')+
+      (state.phase==='finished'?'｜勝利點卡 '+p.vpCards+'｜總分 '+p.totalScore:'')+
+      '</div></div><div style="font-size:20px;font-weight:700">'+p.publicScore+' 分</div></div>').join('') +
+    '</div>';
+
+  html += roomHeader() + logCard();
+  if (mine.isHost && state.phase==='playing') {
+    html += '<div class="card"><h2>房主工具</h2><button class="danger" style="width:100%" onclick="undoLast()">↩️ 復原上一步</button>' +
+      '<p class="muted">撳錯嘢可以用，復原最近一個操作（最多追溯 20 步）。</p></div>';
+  }
+  return html;
+}
+function adjust(r,d){ call({action:'adjustResource', resource:r, delta:d}); }
+function undoLast(){ if (confirm('復原上一步？')) call({action:'undo'}); }
+
+function pending7Card(mine){
+  const p7 = state.pending7;
+  if (!p7) return '';
+  let html = '<div class="card" style="border-color:#f2b8b2"><h2>🦹 擲到 7 — 盜賊</h2>';
+  if (p7.stage === 'discard') {
+    const need = p7.discards[mine.id];
+    const waiting = Object.keys(p7.discards).map(id=>playerById(id).name+'（棄 '+p7.discards[id]+' 張）').join('、');
+    html += '<p>等緊棄牌：'+esc(waiting)+'</p>';
+    if (need) {
+      html += '<p><b>你要棄 '+need+' 張</b>，揀好撳確認（已揀 '+bundleSum(discardSel)+' 張）：</p>' +
+        counterRows(discardSel,'bumpDiscard') +
+        '<button class="primary" onclick="submitDiscard()">確認棄牌</button>';
+    }
+  } else {
+    const roller = playerById(p7.rollerId);
+    if (p7.rollerId === mine.id) {
+      const hexOptions = ['<option value="">唔封鎖（放沙漠）</option>'];
+      state.players.forEach(p => p.buildings.forEach(b => b.hexes.forEach((h,hi) => {
+        if (h.resource !== 'none') hexOptions.push(
+          '<option value="'+p.id+'|'+b.id+'|'+hi+'">'+esc(p.name)+' 嘅 '+(b.type==='city'?'城市':'村莊')+'旁邊 '+h.number+' 點'+RES_ZH[h.resource]+'</option>');
+      })));
+      const stealOptions = ['<option value="">唔偷</option>'].concat(
+        state.players.filter(p=>!p.isSelf && p.totalCards>0)
+          .map(p=>'<option value="'+p.id+'">偷 '+esc(p.name)+'（'+p.totalCards+' 張牌）</option>'));
+      html += '<label>盜賊封鎖邊塊地形</label><select id="robberHex">'+hexOptions.join('')+'</select>' +
+        '<label>偷邊個一張牌（種類隨機，雙方先知）</label><select id="robberSteal">'+stealOptions.join('')+'</select>' +
+        '<button class="primary" onclick="submitRobber()">確認移動盜賊</button>';
+    } else {
+      html += '<p>等 '+esc(roller?roller.name:'')+' 移動盜賊同偷卡…</p>';
+    }
+  }
+  return html + '</div>';
+}
+function submitDiscard(){
+  call({action:'discard', resources:discardSel}).then(res=>{ if(res&&res.ok) discardSel=zeroBundle(); });
+}
+function submitRobber(){
+  const hexVal = val('robberHex');
+  let blocked = null;
+  if (hexVal) { const parts = hexVal.split('|');
+    blocked = {ownerId:parts[0], buildingId:parts[1], hexIndex:Number(parts[2])}; }
+  call({action:'resolveRobber', blocked, stealFromId: val('robberSteal') || null});
+}
+
+function buildCard(mine){
+  const settlements = mine.buildings.filter(b=>b.type==='settlement');
+  return '<div class="card"><h2>建造</h2>' +
+    '<div class="btnrow"><button onclick="call({action:\'build\',kind:\'road\'})">🛣️ 道路<br><span class="muted">木＋磚（'+mine.roads+'/15）</span></button>' +
+    '<button onclick="call({action:\'build\',kind:\'dev\'})">🃏 買發展卡<br><span class="muted">礦＋羊＋麥</span></button></div>' +
+    '<h3>起新村莊（木＋磚＋羊＋麥）</h3>' +
+    '<p class="muted">輸入新村莊相鄰地形，之後自動派資源：</p>' +
+    hexEditor('newsettlement', [{hexes:[]}]).replace('第一間村莊','新村莊相鄰地形') +
+    '<button class="green" style="width:100%" onclick="buildSettlement()">起村莊</button>' +
+    (settlements.length ?
+      '<h3>升級城市（3 礦＋2 麥，派資源雙倍）</h3>' +
+      '<select id="cityTarget">' + settlements.map((b,i)=>
+        '<option value="'+b.id+'">村莊 '+(i+1)+'：'+b.hexes.filter(h=>h.resource!=='none').map(h=>h.number+'點'+RES_ZH[h.resource]).join('、')+'</option>').join('') +
+      '</select><button class="green" style="width:100%;margin-top:8px" onclick="buildCity()">升級做城市</button>' : '') +
+    '</div>';
+}
+function buildSettlement(){
+  const buildings = readHexEditor('newsettlement', 1);
+  call({action:'build', kind:'settlement', hexes:buildings[0].hexes});
+}
+function buildCity(){ call({action:'build', kind:'city', buildingId:val('cityTarget')}); }
+
+function devCard(mine){
+  let html = '<div class="card"><h2>發展卡（保密）</h2>';
+  if (mine.pendingDev > 0) {
+    html += '<div class="alert">你有 '+mine.pendingDev+' 張未記錄嘅發展卡。喺實體牌堆抽完，撳返係咩卡：</div>' +
+      '<div class="btnrow">' + Object.keys(DEV_ZH).map(t=>
+        '<button class="small" onclick="call({action:\'recordDev\',type:\''+t+'\'})">'+DEV_ZH[t]+'</button>').join('') + '</div>';
+  }
+  const held = Object.keys(DEV_ZH).filter(t=>mine.devCards[t]>0);
+  html += held.length
+    ? '<p>你持有：'+held.map(t=>DEV_ZH[t]+' ×'+mine.devCards[t]).join('、')+'</p>'
+    : '<p class="muted">你未持有發展卡。</p>';
+  const cur = playerById(state.currentPlayerId);
+  if (cur && cur.id===mine.id && state.phase==='playing' && !state.pending7) {
+    if (mine.devCards.knight) html += '<button class="green" style="width:100%;margin-top:6px" onclick="call({action:\'playDev\',type:\'knight\'})">⚔️ 打出騎士（已打 '+mine.playedKnights+' 張）</button>';
+    if (mine.devCards.roadBuilding) html += '<button class="green" style="width:100%;margin-top:6px" onclick="call({action:\'playDev\',type:\'roadBuilding\'})">🛣️ 打出道路建設（免費 2 條路）</button>';
+    if (mine.devCards.yearOfPlenty) html += '<h3>豐收之年：揀 2 張資源</h3><div class="row">' +
+      '<select id="yop1">'+RES.map(r=>'<option value="'+r+'">'+RES_ZH[r]+'</option>').join('')+'</select>' +
+      '<select id="yop2">'+RES.map(r=>'<option value="'+r+'">'+RES_ZH[r]+'</option>').join('')+'</select></div>' +
+      '<button class="green" style="width:100%;margin-top:8px" onclick="playYop()">打出豐收之年</button>';
+    if (mine.devCards.monopoly) html += '<h3>壟斷：拎走所有人嘅一種資源</h3>' +
+      '<select id="monoRes">'+RES.map(r=>'<option value="'+r+'">'+RES_ZH[r]+'</option>').join('')+'</select>' +
+      '<button class="green" style="width:100%;margin-top:8px" onclick="playMono()">打出壟斷</button>';
+  }
+  return html + '</div>';
+}
+function playYop(){
+  const resources = zeroBundle();
+  resources[val('yop1')]++; resources[val('yop2')]++;
+  call({action:'playDev', type:'yearOfPlenty', resources});
+}
+function playMono(){
+  if (confirm('確定打出壟斷，拎走所有人嘅'+RES_ZH[val('monoRes')]+'？'))
+    call({action:'playDev', type:'monopoly', resource:val('monoRes')});
+}
+
+function tradeCard(mine){
+  const rate = r => mine.ports[r] ? 2 : (mine.ports.generic ? 3 : 4);
+  return '<div class="card"><h2>交易</h2>' +
+    '<h3>同銀行交易</h3><div class="row">' +
+    '<div><label>俾出</label><select id="bankGive" onchange="render()">' +
+      RES.map(r=>'<option value="'+r+'">'+RES_ZH[r]+'（'+rate(r)+' 換 1，你有 '+mine.hand[r]+'）</option>').join('') + '</select></div>' +
+    '<div><label>拎入</label><select id="bankReceive">' +
+      RES.map(r=>'<option value="'+r+'">'+RES_ZH[r]+'</option>').join('') + '</select></div></div>' +
+    '<button class="green" style="width:100%;margin-top:10px" onclick="bankTrade()">同銀行換</button>' +
+    '<h3>同玩家交易</h3><label>交易對象</label><select id="tradeTarget">' +
+      '<option value="">全房（任何人可以接受）</option>' +
+      state.players.filter(p=>!p.isSelf).map(p=>'<option value="'+p.id+'">'+esc(p.name)+'</option>').join('') +
+    '</select><h3>我俾出</h3>' + counterRows(tradeGive,'bumpGive') +
+    '<h3>我換入</h3>' + counterRows(tradeGet,'bumpGet') +
+    '<button class="primary" onclick="offerTrade()">提出交易</button></div>';
+}
+function bankTrade(){ call({action:'bankTrade', giveResource:val('bankGive'), receiveResource:val('bankReceive')}); }
+function offerTrade(){
+  call({action:'offerTrade', toId:val('tradeTarget')||null, give:tradeGive, get:tradeGet})
+    .then(res=>{ if(res&&res.ok){ tradeGive=zeroBundle(); tradeGet=zeroBundle(); render(); } });
+}
+
+function offersCard(mine){
+  if (!state.offers.length) return '';
+  let html = '<div class="card"><h2>交易提議</h2>';
+  state.offers.forEach(o => {
+    const from = playerById(o.fromId);
+    const mineToAnswer = o.fromId !== mine.id && (!o.toId || o.toId === mine.id);
+    html += '<div class="player"><div class="grow"><b>'+esc(from?from.name:'')+'</b> ' +
+      (o.counter?'還價':'提出')+(o.toId?'俾 '+esc(playerById(o.toId).name):'（全房）') +
+      '<div class="muted">俾 '+esc(bundleText(o.give))+'，換 '+esc(bundleText(o.get))+'</div></div></div>';
+    if (mineToAnswer) {
+      html += '<div class="btnrow"><button class="green small" onclick="respondTrade(\''+o.id+'\',true)">接受</button>' +
+        '<button class="small" onclick="toggleCounter(\''+o.id+'\')">還價</button>' +
+        '<button class="danger small" onclick="respondTrade(\''+o.id+'\',false)">拒絕</button></div>';
+      if (counterFor === o.id) {
+        html += '<h3>我還價：我俾出</h3>' + counterRows(counterGive,'bumpCounterGive') +
+          '<h3>我換入</h3>' + counterRows(counterGet,'bumpCounterGet') +
+          '<button class="primary" onclick="submitCounter(\''+o.id+'\')">送出還價</button>';
+      }
+    } else if (o.fromId === mine.id) {
+      html += '<p class="muted">等對方回覆…</p>';
+    }
+  });
+  return html + '</div>';
+}
+function respondTrade(id, accept){ call({action:'respondTrade', offerId:id, accept}); }
+function toggleCounter(id){
+  counterFor = counterFor === id ? null : id;
+  counterGive = zeroBundle(); counterGet = zeroBundle(); render();
+}
+function submitCounter(id){
+  call({action:'counterTrade', offerId:id, give:counterGive, get:counterGet})
+    .then(res=>{ if(res&&res.ok){ counterFor=null; render(); } });
+}
+
+function portsCard(mine){
+  const labels = {generic:'一般港口 3:1', wood:'木港口 2:1', brick:'磚港口 2:1', sheep:'羊港口 2:1', wheat:'麥港口 2:1', ore:'礦港口 2:1'};
+  return '<div class="card"><h2>我嘅港口</h2><p class="muted">起村／城市喺港口就剔返，銀行交易會自動用最好匯率。</p>' +
+    Object.keys(labels).map(k =>
+      '<label class="check"><input type="checkbox" id="port-'+k+'"'+(mine.ports[k]?' checked':'')+'> '+labels[k]+'</label>').join('') +
+    '<button class="green" style="width:100%;margin-top:8px" onclick="savePorts()">儲存港口</button></div>';
+}
+function savePorts(){
+  const ports = {};
+  ['generic','wood','brick','sheep','wheat','ore'].forEach(k => {
+    ports[k] = document.getElementById('port-'+k).checked;
+  });
+  call({action:'setPorts', ports}).then(()=>toast('港口已更新'));
+}
+function longestRoadCard(mine){
+  return '<div class="card"><h2>最長道路</h2>' +
+    '<p class="muted">數吓你最長連續道路有幾多段，入返嚟。至少 5 段、而且長過現任持有者先拎到 2 分。你依家申報咗 '+mine.longestRoad+' 段（總道路 '+mine.roads+' 條）。</p>' +
+    '<div class="row"><input id="lrLength" type="number" min="0" max="15" value="'+mine.longestRoad+'">' +
+    '<button class="green" onclick="saveLongestRoad()">更新</button></div></div>';
+}
+function saveLongestRoad(){ call({action:'setLongestRoad', length:Number(val('lrLength'))}); }
+
+/* ================= 啟動 ================= */
+render();
+if (identity) resumeRoom();
+
+</script>
+</body>
+</html>
