@@ -56,6 +56,13 @@
   .dicegrid{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
   .dicebtn{padding:10px 0;font-size:17px}
   .dicebtn.picked{background:var(--accent);color:#fff}
+  .prodtitle{font-size:14px;color:var(--muted);margin:10px 0 6px}
+  .prodgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .prodcell{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:#fff;font-size:15px}
+  .prodcell .n{font-weight:800;margin-right:6px}
+  .prodcell.has{background:#e7f2ec;border-color:#b9d8c6}
+  .prodcell.none{color:var(--muted);background:#f7f1e2}
+  .prodcell.robber{background:#fdecea;border-color:#f2b8b2}
   .scanner{margin-top:10px;border:2px solid var(--accent2);border-radius:14px;overflow:hidden;background:#000}
   .scanner video{width:100%;display:block;max-height:60vh;object-fit:cover}
   .scanner .bar{display:flex;align-items:center;gap:8px;background:var(--card);padding:8px 10px}
@@ -523,10 +530,17 @@ function readHexEditor(prefix, count){
   }
   return buildings;
 }
-function productionText(production){
-  const nums = Object.keys(production||{}).sort((a,b)=>a-b);
-  if (!nums.length) return '（未有派資源設定）';
-  return nums.map(n=>'擲 '+n+'：'+bundleText(production[n])).join('；');
+function productionGrid(production){
+  production = production || {};
+  const cell = n => {
+    if (n === 7) return '<div class="prodcell robber"><span class="n">擲 7 點</span>🦹 盜賊，沒有資源</div>';
+    const gain = production[n];
+    const parts = gain ? RES.filter(r=>gain[r]).map(r=>RES_ICON[r]+' '+RES_ZH[r]+' ×'+gain[r]) : [];
+    if (!parts.length) return '<div class="prodcell none"><span class="n">擲 '+n+' 點</span>沒有資源</div>';
+    return '<div class="prodcell has"><span class="n">擲 '+n+' 點</span>'+parts.join('、')+'</div>';
+  };
+  return '<div class="prodtitle">派資源表</div><div class="prodgrid">' +
+    [2,3,4,5,6,7,8,9,10,11,12].map(cell).join('') + '</div>';
 }
 
 function viewSetup(){
@@ -540,7 +554,7 @@ function viewSetup(){
   html += '<div class="card"><h2>我嘅村莊</h2>' +
     hexEditor('setup', mine.buildings.length===2 ? mine.buildings : [{hexes:[]},{hexes:[]}]) +
     '<button class="primary" onclick="saveSetup()">儲存設定</button>' +
-    (mine.readySetup ? '<p>✅ 已儲存。你嘅派資源表：<br>'+esc(productionText(mine.production))+'</p>' : '') +
+    (mine.readySetup ? '<p>✅ 已儲存。你嘅派資源表：</p>'+productionGrid(mine.production) : '') +
     '</div>';
   html += '<div class="card"><h2>玩家設定進度</h2>' +
     state.players.map(p=>'<div class="player">'+dot(p)+'<div class="grow"><b>'+esc(p.name)+'</b></div>'+
@@ -601,7 +615,7 @@ function viewGame(){
       '<div class="name">'+RES_ZH[r]+'</div>' +
       '<button onclick="adjust(\''+r+'\',-1)">−</button><button onclick="adjust(\''+r+'\',1)">＋</button></div>').join('') +
     '</div><p class="muted">＋／− 係手動修正（會入紀錄）。公開分 '+mine.publicScore+'，連保密勝利點卡總分 '+mine.totalScore+' 分。</p>' +
-    '<p class="muted">派資源表：'+esc(productionText(mine.production))+'</p></div>';
+    productionGrid(mine.production)+'</div>';
 
   // 回合操作
   if (state.phase === 'playing') {
